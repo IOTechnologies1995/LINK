@@ -240,12 +240,12 @@ class LinkViewModel(application: Application) : AndroidViewModel(application) {
     )
 
     init {
-        CallController.setOnCallEndedListener {
-            soundEngine.stopBeacon()
-            val settings = uiState.value.settings
-            soundEngine.playTerminate(settings.soundProfile, settings.soundEffectsEnabled)
-            _manualTransmissionState.value = null
-            viewModelScope.launch {
+        viewModelScope.launch {
+            CallController.callEndedEvents.collect {
+                soundEngine.stopBeacon()
+                val settings = uiState.value.settings
+                soundEngine.playTerminate(settings.soundProfile, settings.soundEffectsEnabled)
+                _manualTransmissionState.value = null
                 delay(450L)
                 refreshCallLog()
             }
@@ -727,7 +727,6 @@ class LinkViewModel(application: Application) : AndroidViewModel(application) {
 
     override fun onCleared() {
         super.onCleared()
-        CallController.setOnCallEndedListener(null)
         uplinkJob?.cancel()
         soundEngine.stopBeacon()
         callStateMonitor.stop()

@@ -245,11 +245,12 @@ class SoundEngine {
         }
     }
 
-    private fun playPcm(samples: ShortArray) {
+    private suspend fun playPcm(samples: ShortArray) {
         if (samples.isEmpty()) return
-        runCatching {
+        var audioTrack: AudioTrack? = null
+        try {
             val bufferSize = samples.size * 2
-            val audioTrack = AudioTrack.Builder()
+            audioTrack = AudioTrack.Builder()
                 .setAudioAttributes(
                     AudioAttributes.Builder()
                         .setUsage(AudioAttributes.USAGE_ASSISTANCE_SONIFICATION)
@@ -270,9 +271,16 @@ class SoundEngine {
             audioTrack.write(samples, 0, samples.size)
             audioTrack.play()
             val durationMs = (samples.size * 1000L) / sampleRate + 60L
-            Thread.sleep(durationMs)
-            audioTrack.stop()
-            audioTrack.release()
+            delay(durationMs)
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e
+        } catch (_: Throwable) {
+            // Ignore transient audio focus / hardware failures
+        } finally {
+            audioTrack?.let { track ->
+                runCatching { track.stop() }
+                runCatching { track.release() }
+            }
         }
     }
 }

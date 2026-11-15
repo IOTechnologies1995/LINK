@@ -7,10 +7,14 @@ import android.telecom.Call
 import android.telecom.CallAudioState
 import android.telecom.InCallService
 import android.telecom.VideoProfile
+import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.SharedFlow
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asSharedFlow
 import kotlinx.coroutines.flow.asStateFlow
 import java.lang.ref.WeakReference
+import java.util.Collections
 
 data class ActiveTelecomCallSnapshot(
     val state: Int,
@@ -30,19 +34,16 @@ object CallController {
     private var serviceRef: WeakReference<InCallService>? = null
     private var currentCall: Call? = null
     private var callCallback: Call.Callback? = null
-    private var endNotifiedForCurrentCall = false
+    private val terminatedCallIds: MutableSet<Int> = Collections.synchronizedSet(HashSet())
 
     private val _activeCall = MutableStateFlow<ActiveTelecomCallSnapshot?>(null)
     val activeCall: StateFlow<ActiveTelecomCallSnapshot?> = _activeCall.asStateFlow()
 
+    private val _callEndedEvents = MutableSharedFlow<Unit>(extraBufferCapacity = 4)
+    val callEndedEvents: SharedFlow<Unit> = _callEndedEvents.asSharedFlow()
+
     private val _isMuted = MutableStateFlow(false)
     private val _isSpeakerOn = MutableStateFlow(false)
-
-    private var onCallEndedCallback: (() -> Unit)? = null
-
-    fun setOnCallEndedListener(listener: (() -> Unit)?) {
-        onCallEndedCallback = listener
-    }
 
     fun attachService(service: InCallService) {
         serviceRef = WeakReference(service)
@@ -53,9 +54,10 @@ object CallController {
     }
 
     fun onCallAdded(call: Call) {
+        val callId = System.identityHashCode(call)
+        terminatedCallIds.remove(callId)
         detachCurrentCallback()
         currentCall = call
-        endNotifiedForCurrentCall = false
 
         val callback = object : Call.Callback() {
             override fun onStateChanged(call: Call, state: Int) {
@@ -67,8 +69,14 @@ object CallController {
             }
 
             override fun onDetailsChanged(call: Call, details: Call.Details) {
-                val state = resolveState(call)
-                if (state != Call.STATE_DISCONNECTED && state != Call.STATE_DISCONNECTING) {
+                val state = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+                    details.state
+                } else {
+                    resolveState(call)
+                }
+                if (state == Call.STATE_DISCONNECTED || state == Call.STATE_DISCONNECTING) {
+                    finishCurrentCall(call)
+                } else {
                     emitSnapshot(call)
                 }
             }
@@ -85,9 +93,11 @@ object CallController {
     }
 
     fun onCallRemoved(call: Call) {
-        if (currentCall == call) {
+        val callId = System.identityHashCode(call)
+        if (currentCall == call || !terminatedCallIds.contains(callId)) {
             finishCurrentCall(call)
         }
+        terminatedCallIds.remove(callId)
     }
 
     @Suppress("DEPRECATION")
@@ -107,8 +117,11 @@ object CallController {
     }
 
     fun rejectOrHangup() {
+        val service = serviceRef?.get()
         val call = currentCall
         if (call != null) {
+            val callId = System.identityHashCode(call)
+            terminatedCallIds.add(callId)
             val state = resolveState(call)
             runCatching {
                 if (state == Call.STATE_RINGING) {
@@ -117,13 +130,28 @@ object CallController {
                     call.disconnect()
                 }
             }
+            detachCurrentCallback()
+            currentCall = null
         }
-        // Clear UI state immediately so ending a call never appears frozen
-        serviceRef?.get()?.let { CallNotificationManager.cancel(it) }
+        service?.calls?.toList()?.forEach { telecomCall ->
+            val id = System.identityHashCode(telecomCall)
+            terminatedCallIds.add(id)
+            val state = resolveState(telecomCall)
+            if (state != Call.STATE_DISCONNECTED && state != Call.STATE_DISCONNECTING) {
+                runCatching {
+                    if (state == Call.STATE_RINGING) {
+                        telecomCall.reject(false, null)
+                    } else {
+                        telecomCall.disconnect()
+                    }
+                }
+            }
+        }
+        service?.let { CallNotificationManager.cancel(it) }
         _activeCall.value = null
         _isMuted.value = false
         _isSpeakerOn.value = false
-        notifyCallEndedOnce()
+        _callEndedEvents.tryEmit(Unit)
     }
 
     fun toggleMute() {
@@ -170,6 +198,8 @@ object CallController {
     }
 
     private fun finishCurrentCall(call: Call) {
+        val callId = System.identityHashCode(call)
+        val alreadyTerminated = !terminatedCallIds.add(callId)
         if (currentCall == call) {
             detachCurrentCallback()
             currentCall = null
@@ -178,13 +208,8 @@ object CallController {
         _activeCall.value = null
         _isMuted.value = false
         _isSpeakerOn.value = false
-        notifyCallEndedOnce()
-    }
-
-    private fun notifyCallEndedOnce() {
-        if (!endNotifiedForCurrentCall) {
-            endNotifiedForCurrentCall = true
-            onCallEndedCallback?.invoke()
+        if (!alreadyTerminated) {
+            _callEndedEvents.tryEmit(Unit)
         }
     }
 
@@ -207,6 +232,10 @@ object CallController {
     }
 
     private fun emitSnapshot(call: Call) {
+        val callId = System.identityHashCode(call)
+        if (terminatedCallIds.contains(callId) || currentCall != call) {
+            return
+        }
         val details = call.details
         val state = resolveState(call)
         if (state == Call.STATE_DISCONNECTED || state == Call.STATE_DISCONNECTING) {
