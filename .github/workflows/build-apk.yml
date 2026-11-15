@@ -19,8 +19,9 @@ jobs:
           distribution: 'temurin'
           java-version: '21'
 
-      - name: Prepare debug keystore
+      - name: Prepare debug keystore and env
         run: |
+          [ -f .env ] || cp .env.example .env || touch .env
           if [ -s debug.keystore.base64 ]; then
             python3 -c 'import base64, pathlib; pathlib.Path("debug.keystore").write_bytes(base64.b64decode(pathlib.Path("debug.keystore.base64").read_text().strip()))' || rm -f debug.keystore
           fi
@@ -31,10 +32,14 @@ jobs:
               -dname "CN=Android Debug,O=Android,C=US"
           fi
 
-      - name: Accept Android SDK licenses
+      - name: Accept Android SDK licenses and install SDK 36
         run: |
-          SDK_MANAGER="${ANDROID_HOME}/cmdline-tools/latest/bin/sdkmanager"
-          if [ -x "$SDK_MANAGER" ]; then
+          ANDROID_ROOT="${ANDROID_HOME:-$ANDROID_SDK_ROOT}"
+          SDK_MANAGER=$(find "$ANDROID_ROOT" -name sdkmanager -type f 2>/dev/null | head -n 1)
+          echo "Using sdkmanager: $SDK_MANAGER"
+          if [ -n "$SDK_MANAGER" ]; then
+            yes | "$SDK_MANAGER" --licenses > /dev/null 2>&1 || true
+            "$SDK_MANAGER" --install "platforms;android-36.1" "build-tools;36.0.0" || "$SDK_MANAGER" --install "platforms;android-36" "build-tools;36.0.0" || true
             yes | "$SDK_MANAGER" --licenses > /dev/null 2>&1 || true
           fi
 
@@ -44,7 +49,7 @@ jobs:
           gradle-version: '9.3.1'
 
       - name: Build Debug APK
-        run: gradle :app:assembleDebug --no-daemon --stacktrace
+        run: gradle :app:assembleDebug --no-daemon --console=plain -Dorg.gradle.jvmargs="-Xmx3g -Dfile.encoding=UTF-8"
 
       - name: Upload LINK Debug APK
         uses: actions/upload-artifact@v4
