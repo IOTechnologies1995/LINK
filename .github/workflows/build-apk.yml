@@ -19,14 +19,23 @@ jobs:
           distribution: 'temurin'
           java-version: '21'
 
-      - name: Decode debug keystore
-        run: base64 -d debug.keystore.base64 > debug.keystore
+      - name: Prepare debug keystore
+        run: |
+          if [ -s debug.keystore.base64 ]; then
+            python3 -c 'import base64, pathlib; pathlib.Path("debug.keystore").write_bytes(base64.b64decode(pathlib.Path("debug.keystore.base64").read_text().strip()))' || rm -f debug.keystore
+          fi
+          if [ ! -s debug.keystore ]; then
+            keytool -genkeypair -keystore debug.keystore \
+              -storepass android -alias androiddebugkey -keypass android \
+              -keyalg RSA -keysize 2048 -validity 10000 \
+              -dname "CN=Android Debug,O=Android,C=US"
+          fi
 
       - name: Accept Android SDK licenses
         run: |
           SDK_MANAGER="${ANDROID_HOME}/cmdline-tools/latest/bin/sdkmanager"
           if [ -x "$SDK_MANAGER" ]; then
-            yes | "$SDK_MANAGER" --licenses > /dev/null || true
+            yes | "$SDK_MANAGER" --licenses > /dev/null 2>&1 || true
           fi
 
       - name: Set up Gradle 9.3.1
