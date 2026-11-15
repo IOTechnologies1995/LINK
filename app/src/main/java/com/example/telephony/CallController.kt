@@ -30,6 +30,7 @@ object CallController {
     private var serviceRef: WeakReference<InCallService>? = null
     private var currentCall: Call? = null
     private var callCallback: Call.Callback? = null
+    private var endNotifiedForCurrentCall = false
 
     private val _activeCall = MutableStateFlow<ActiveTelecomCallSnapshot?>(null)
     val activeCall: StateFlow<ActiveTelecomCallSnapshot?> = _activeCall.asStateFlow()
@@ -54,32 +55,38 @@ object CallController {
     fun onCallAdded(call: Call) {
         detachCurrentCallback()
         currentCall = call
+        endNotifiedForCurrentCall = false
 
         val callback = object : Call.Callback() {
             override fun onStateChanged(call: Call, state: Int) {
-                emitSnapshot(call)
-                if (state == Call.STATE_DISCONNECTED) {
-                    onCallRemoved(call)
+                if (state == Call.STATE_DISCONNECTED || state == Call.STATE_DISCONNECTING) {
+                    finishCurrentCall(call)
+                } else {
+                    emitSnapshot(call)
                 }
             }
 
             override fun onDetailsChanged(call: Call, details: Call.Details) {
-                emitSnapshot(call)
+                val state = resolveState(call)
+                if (state != Call.STATE_DISCONNECTED && state != Call.STATE_DISCONNECTING) {
+                    emitSnapshot(call)
+                }
             }
         }
         callCallback = callback
         call.registerCallback(callback)
-        emitSnapshot(call)
+
+        val initialState = resolveState(call)
+        if (initialState == Call.STATE_DISCONNECTED || initialState == Call.STATE_DISCONNECTING) {
+            finishCurrentCall(call)
+        } else {
+            emitSnapshot(call)
+        }
     }
 
     fun onCallRemoved(call: Call) {
         if (currentCall == call) {
-            detachCurrentCallback()
-            currentCall = null
-            _activeCall.value = null
-            _isMuted.value = false
-            _isSpeakerOn.value = false
-            onCallEndedCallback?.invoke()
+            finishCurrentCall(call)
         }
     }
 
@@ -88,7 +95,11 @@ object CallController {
         if (audioState == null) return
         _isMuted.value = audioState.isMuted
         _isSpeakerOn.value = audioState.route == CallAudioState.ROUTE_SPEAKER
-        currentCall?.let { emitSnapshot(it) }
+        val call = currentCall ?: return
+        val state = resolveState(call)
+        if (state != Call.STATE_DISCONNECTED && state != Call.STATE_DISCONNECTING) {
+            emitSnapshot(call)
+        }
     }
 
     fun answerCall() {
@@ -96,18 +107,23 @@ object CallController {
     }
 
     fun rejectOrHangup() {
-        val call = currentCall ?: return
-        val state = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
-            call.details.state
-        } else {
-            @Suppress("DEPRECATION")
-            call.state
+        val call = currentCall
+        if (call != null) {
+            val state = resolveState(call)
+            runCatching {
+                if (state == Call.STATE_RINGING) {
+                    call.reject(false, null)
+                } else {
+                    call.disconnect()
+                }
+            }
         }
-        if (state == Call.STATE_RINGING) {
-            call.reject(false, null)
-        } else {
-            call.disconnect()
-        }
+        // Clear UI state immediately so ending a call never appears frozen
+        serviceRef?.get()?.let { CallNotificationManager.cancel(it) }
+        _activeCall.value = null
+        _isMuted.value = false
+        _isSpeakerOn.value = false
+        notifyCallEndedOnce()
     }
 
     fun toggleMute() {
@@ -139,12 +155,7 @@ object CallController {
 
     fun toggleHold() {
         val call = currentCall ?: return
-        val state = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
-            call.details.state
-        } else {
-            @Suppress("DEPRECATION")
-            call.state
-        }
+        val state = resolveState(call)
         if (state == Call.STATE_HOLDING) {
             call.unhold()
         } else if (state == Call.STATE_ACTIVE) {
@@ -158,6 +169,34 @@ object CallController {
         call.stopDtmfTone()
     }
 
+    private fun finishCurrentCall(call: Call) {
+        if (currentCall == call) {
+            detachCurrentCallback()
+            currentCall = null
+        }
+        serviceRef?.get()?.let { CallNotificationManager.cancel(it) }
+        _activeCall.value = null
+        _isMuted.value = false
+        _isSpeakerOn.value = false
+        notifyCallEndedOnce()
+    }
+
+    private fun notifyCallEndedOnce() {
+        if (!endNotifiedForCurrentCall) {
+            endNotifiedForCurrentCall = true
+            onCallEndedCallback?.invoke()
+        }
+    }
+
+    private fun resolveState(call: Call): Int {
+        return if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+            call.details.state
+        } else {
+            @Suppress("DEPRECATION")
+            call.state
+        }
+    }
+
     private fun detachCurrentCallback() {
         val call = currentCall
         val cb = callCallback
@@ -169,11 +208,10 @@ object CallController {
 
     private fun emitSnapshot(call: Call) {
         val details = call.details
-        val state = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
-            details.state
-        } else {
-            @Suppress("DEPRECATION")
-            call.state
+        val state = resolveState(call)
+        if (state == Call.STATE_DISCONNECTED || state == Call.STATE_DISCONNECTING) {
+            finishCurrentCall(call)
+            return
         }
         val handleNumber = details?.handle?.schemeSpecificPart?.takeIf { it.isNotBlank() } ?: "UNKNOWN"
         val displayName = details?.callerDisplayName?.takeIf { it.isNotBlank() }

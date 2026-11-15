@@ -271,6 +271,10 @@ class LinkViewModel(application: Application) : AndroidViewModel(application) {
         _isDefaultDialer.value = defaultDialer
         _carrierStatus.value = repository.readCarrierStatus()
 
+        if (CallController.activeCall.value == null && _manualTransmissionState.value?.isPreview == false) {
+            _manualTransmissionState.value = null
+        }
+
         if (phoneOk && !defaultDialer) {
             callStateMonitor.startIfPermitted()
         } else if (defaultDialer) {
@@ -304,6 +308,9 @@ class LinkViewModel(application: Application) : AndroidViewModel(application) {
         viewModelScope.launch {
             CallController.activeCall.collect { snapshot ->
                 val settings = uiState.value.settings
+                if (snapshot != null && _manualTransmissionState.value?.isPreview == false) {
+                    _manualTransmissionState.value = null
+                }
                 val newState = snapshot?.state
                 if (newState == lastTelecomState) return@collect
                 lastTelecomState = newState
@@ -317,8 +324,11 @@ class LinkViewModel(application: Application) : AndroidViewModel(application) {
                         soundEngine.stopBeacon()
                         _manualTransmissionState.value = null
                     }
-                    Call.STATE_DISCONNECTED, null -> {
+                    Call.STATE_DISCONNECTING, Call.STATE_DISCONNECTED, null -> {
                         soundEngine.stopBeacon()
+                        if (_manualTransmissionState.value?.isPreview == false) {
+                            _manualTransmissionState.value = null
+                        }
                     }
                     else -> {
                         soundEngine.stopBeacon()
@@ -470,7 +480,8 @@ class LinkViewModel(application: Application) : AndroidViewModel(application) {
         soundEngine.playUplinkSequence(settings.soundProfile, settings.soundEffectsEnabled)
         pulseHaptic(40L)
 
-        val canPlaceDirectly = repository.isDefaultDialer() || repository.hasCallPhonePermission()
+        val isDefault = repository.isDefaultDialer()
+        val canPlaceDirectly = isDefault || repository.hasCallPhonePermission()
 
         _manualTransmissionState.value = SatelliteTransmissionState(
             phase = TransmissionPhase.ACQUIRING_SATELLITE,
@@ -491,12 +502,27 @@ class LinkViewModel(application: Application) : AndroidViewModel(application) {
                 )
             }
             if (canPlaceDirectly) {
-                delay(450L)
+                delay(350L)
                 _callLaunchEvents.tryEmit(CallLaunchRequest.DirectPlaceCall(sanitized))
-                delay(700L)
-                _manualTransmissionState.value = _manualTransmissionState.value?.copy(
-                    phase = TransmissionPhase.UPLINK_LOCKED,
-                )
+                delay(800L)
+                if (CallController.activeCall.value == null) {
+                    if (isDefault) {
+                        _manualTransmissionState.value = _manualTransmissionState.value?.copy(
+                            phase = TransmissionPhase.UPLINK_LOCKED,
+                        )
+                        // Safety clear if Telecom never attached a call (e.g., invalid number / airplane mode)
+                        delay(3000L)
+                        if (CallController.activeCall.value == null && _manualTransmissionState.value?.isPreview == false) {
+                            _manualTransmissionState.value = null
+                        }
+                    } else {
+                        // System dialer took over because LINK is not default dialer
+                        delay(600L)
+                        if (_manualTransmissionState.value?.isPreview == false) {
+                            _manualTransmissionState.value = null
+                        }
+                    }
+                }
             } else {
                 delay(1150L)
                 val current = _manualTransmissionState.value ?: return@launch
@@ -504,6 +530,7 @@ class LinkViewModel(application: Application) : AndroidViewModel(application) {
                 if (settings.autoHandoffToDialer) {
                     delay(450L)
                     _callLaunchEvents.tryEmit(CallLaunchRequest.SystemDialerFallback(sanitized))
+                    _manualTransmissionState.value = null
                 }
             }
         }
@@ -522,6 +549,7 @@ class LinkViewModel(application: Application) : AndroidViewModel(application) {
         } else {
             _callLaunchEvents.tryEmit(CallLaunchRequest.SystemDialerFallback(tx.phoneNumber))
         }
+        _manualTransmissionState.value = null
     }
 
     fun answerLiveCall() {
@@ -532,10 +560,13 @@ class LinkViewModel(application: Application) : AndroidViewModel(application) {
 
     fun rejectOrEndLiveCall() {
         uplinkJob?.cancel()
+        _manualTransmissionState.value = null
         if (CallController.activeCall.value != null) {
             CallController.rejectOrHangup()
         } else {
-            dismissTransmissionOverlay()
+            val settings = uiState.value.settings
+            soundEngine.playTerminate(settings.soundProfile, settings.soundEffectsEnabled)
+            pulseHaptic(30L)
         }
     }
 
