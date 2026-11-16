@@ -10,6 +10,7 @@ import com.example.data.model.CallDirection
 import com.example.data.model.CallHistoryItem
 import com.example.data.model.CarrierStatus
 import com.example.data.model.ContactItem
+import com.example.data.model.RingtonePreset
 import com.example.data.model.SoundProfile
 import com.example.data.model.TelemetrySettings
 import kotlinx.coroutines.flow.Flow
@@ -138,4 +139,6 @@ class LinkRepository(
     suspend fun setHapticFeedbackEnabled(enabled: Boolean) = settingsDataStore.setHapticFeedbackEnabled(enabled)
     suspend fun setAutoHandoffToDialer(enabled: Boolean) = settingsDataStore.setAutoHandoffToDialer(enabled)
     suspend fun setSoundProfile(profile: SoundProfile) = settingsDataStore.setSoundProfile(profile)
+    suspend fun setRingtonePreset(preset: RingtonePreset) = settingsDataStore.setRingtonePreset(preset)
+    suspend fun setSystemRingtone(uri: String?, name: String?) = settingsDataStore.setSystemRingtone(uri, name)
 }

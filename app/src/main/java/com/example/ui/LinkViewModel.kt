@@ -19,6 +19,7 @@ import com.example.data.model.CarrierStatus
 import com.example.data.model.CellularCallState
 import com.example.data.model.ContactItem
 import com.example.data.model.HistoryFilter
+import com.example.data.model.RingtonePreset
 import com.example.data.model.SatelliteTransmissionState
 import com.example.data.model.SoundProfile
 import com.example.data.model.TelemetrySettings
@@ -62,6 +63,7 @@ data class LinkUiState(
     val settings: TelemetrySettings = TelemetrySettings(),
     val transmissionState: SatelliteTransmissionState? = null,
     val isSettingsSheetOpen: Boolean = false,
+    val previewingRingtone: RingtonePreset? = null,
 )
 
 class LinkViewModel(application: Application) : AndroidViewModel(application) {
@@ -91,6 +93,7 @@ class LinkViewModel(application: Application) : AndroidViewModel(application) {
     private val _carrierStatus = MutableStateFlow(repository.readCarrierStatus())
     private val _manualTransmissionState = MutableStateFlow<SatelliteTransmissionState?>(null)
     private val _isSettingsSheetOpen = MutableStateFlow(false)
+    private val _previewingRingtone = MutableStateFlow<RingtonePreset?>(null)
 
     private val _callLaunchEvents = MutableSharedFlow<CallLaunchRequest>(extraBufferCapacity = 1)
     val callLaunchEvents: SharedFlow<CallLaunchRequest> = _callLaunchEvents.asSharedFlow()
@@ -145,6 +148,7 @@ class LinkViewModel(application: Application) : AndroidViewModel(application) {
         _manualTransmissionState,
         CallController.activeCall,
         _isSettingsSheetOpen,
+        _previewingRingtone,
     ) { values ->
         @Suppress("UNCHECKED_CAST")
         val number = values[0] as String
@@ -163,6 +167,7 @@ class LinkViewModel(application: Application) : AndroidViewModel(application) {
         val manualTx = values[9] as SatelliteTransmissionState?
         val liveTelecom = values[10] as com.example.telephony.ActiveTelecomCallSnapshot?
         val sheetOpen = values[11] as Boolean
+        val previewingRingtone = values[12] as RingtonePreset?
 
         val matched = if (number.length >= 3) {
             (contacts + pinned).firstOrNull {
@@ -232,6 +237,7 @@ class LinkViewModel(application: Application) : AndroidViewModel(application) {
             settings = settings,
             transmissionState = effectiveTransmission,
             isSettingsSheetOpen = sheetOpen,
+            previewingRingtone = previewingRingtone,
         )
     }.stateIn(
         scope = viewModelScope,
@@ -317,7 +323,15 @@ class LinkViewModel(application: Application) : AndroidViewModel(application) {
 
                 when (newState) {
                     Call.STATE_RINGING -> {
-                        soundEngine.startIncomingBeacon(settings.soundProfile, settings.soundEffectsEnabled)
+                        _previewingRingtone.value = null
+                        soundEngine.startIncomingBeacon(
+                            context = getApplication(),
+                            ringtone = settings.ringtonePreset,
+                            systemRingtoneUri = settings.systemRingtoneUri,
+                            profile = settings.soundProfile,
+                            enabled = settings.soundEffectsEnabled,
+                            isLiveSystemCall = true,
+                        )
                         pulseHaptic(45L)
                     }
                     Call.STATE_ACTIVE -> {
@@ -351,9 +365,14 @@ class LinkViewModel(application: Application) : AndroidViewModel(application) {
 
                 when (newState) {
                     CellularCallState.RINGING -> {
+                        _previewingRingtone.value = null
                         soundEngine.startIncomingBeacon(
+                            context = getApplication(),
+                            ringtone = currentSettings.ringtonePreset,
+                            systemRingtoneUri = currentSettings.systemRingtoneUri,
                             profile = currentSettings.soundProfile,
                             enabled = currentSettings.soundEffectsEnabled,
+                            isLiveSystemCall = true,
                         )
                         pulseHaptic(45L)
                         activeCallHistoryId = repository.logCall(
@@ -623,9 +642,17 @@ class LinkViewModel(application: Application) : AndroidViewModel(application) {
 
     fun previewIncomingSatellite() {
         _isSettingsSheetOpen.value = false
+        _previewingRingtone.value = null
         uplinkJob?.cancel()
         val settings = uiState.value.settings
-        soundEngine.startIncomingBeacon(settings.soundProfile, settings.soundEffectsEnabled)
+        soundEngine.startIncomingBeacon(
+            context = getApplication(),
+            ringtone = settings.ringtonePreset,
+            systemRingtoneUri = settings.systemRingtoneUri,
+            profile = settings.soundProfile,
+            enabled = settings.soundEffectsEnabled,
+            isLiveSystemCall = false,
+        )
         pulseHaptic(45L)
         _manualTransmissionState.value = SatelliteTransmissionState(
             phase = TransmissionPhase.INCOMING_RINGING,
@@ -662,7 +689,11 @@ class LinkViewModel(application: Application) : AndroidViewModel(application) {
 
     fun setSettingsSheetOpen(open: Boolean) {
         _isSettingsSheetOpen.value = open
-        if (open) playUiClick()
+        if (open) {
+            playUiClick()
+        } else {
+            stopRingtonePreview()
+        }
     }
 
     fun setSoundEffectsEnabled(enabled: Boolean) {
@@ -693,6 +724,48 @@ class LinkViewModel(application: Application) : AndroidViewModel(application) {
             repository.setSoundProfile(profile)
             soundEngine.playDialKey('5', profile, uiState.value.settings.soundEffectsEnabled)
         }
+    }
+
+    fun setRingtonePreset(preset: RingtonePreset) {
+        viewModelScope.launch {
+            repository.setRingtonePreset(preset)
+            previewRingtoneInternal(preset, uiState.value.settings.systemRingtoneUri)
+        }
+    }
+
+    fun toggleRingtonePreview(preset: RingtonePreset) {
+        if (_previewingRingtone.value == preset) {
+            stopRingtonePreview()
+        } else {
+            previewRingtoneInternal(preset, uiState.value.settings.systemRingtoneUri)
+        }
+    }
+
+    fun stopRingtonePreview() {
+        soundEngine.stopBeacon()
+        _previewingRingtone.value = null
+    }
+
+    fun setSystemRingtone(uri: String?, name: String?) {
+        viewModelScope.launch {
+            repository.setSystemRingtone(uri, name)
+            repository.setRingtonePreset(RingtonePreset.SYSTEM_RINGTONE)
+            previewRingtoneInternal(RingtonePreset.SYSTEM_RINGTONE, uri)
+        }
+    }
+
+    private fun previewRingtoneInternal(preset: RingtonePreset, systemUri: String?) {
+        val settings = uiState.value.settings
+        _previewingRingtone.value = preset
+        soundEngine.previewRingtone(
+            context = getApplication(),
+            ringtone = preset,
+            systemRingtoneUri = systemUri,
+            profile = settings.soundProfile,
+            onFinished = {
+                _previewingRingtone.value = null
+            },
+        )
     }
 
     fun playUiClick() {

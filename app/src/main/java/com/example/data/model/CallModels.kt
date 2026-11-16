@@ -19,6 +19,16 @@ enum class SoundProfile(val label: String, val description: String) {
     STEALTH_LOW("Deep Crystal", "Warm low-octave translucent glass tones"),
 }
 
+enum class RingtonePreset(val label: String, val description: String) {
+    CRYSTAL_BEACON("Crystal Beacon", "Classic rising 3-note C-Lydian downlink chime"),
+    ORBITAL_AURORA("Orbital Aurora", "Floating 5-note ambient glass cascade"),
+    QUANTUM_PULSE("Quantum Pulse", "Crisp rhythmic dual-harmonic telemetry ping"),
+    SOLAR_WIND("Solar Wind", "Warm low-mid harmonic swells & velvety bell tail"),
+    NEBULA_CHIME("Nebula Chime", "Starry pentatonic arpeggio with glassy shimmer"),
+    ECLIPSE_SIGNAL("Eclipse Signal", "Minimalist deep-space radar ping & echo"),
+    SYSTEM_RINGTONE("Device Ringtone", "Choose any ringtone from your phone's library"),
+}
+
 enum class TransmissionPhase {
     ACQUIRING_SATELLITE,
     UPLINK_LOCKED,
@@ -64,6 +74,9 @@ data class TelemetrySettings(
     val hapticFeedbackEnabled: Boolean = true,
     val autoHandoffToDialer: Boolean = true,
     val soundProfile: SoundProfile = SoundProfile.ORBITAL_PURE,
+    val ringtonePreset: RingtonePreset = RingtonePreset.CRYSTAL_BEACON,
+    val systemRingtoneUri: String? = null,
+    val systemRingtoneName: String? = null,
 )
 
 data class CarrierStatus(

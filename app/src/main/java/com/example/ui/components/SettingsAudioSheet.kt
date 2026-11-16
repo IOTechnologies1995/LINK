@@ -20,15 +20,19 @@ import androidx.compose.material.icons.automirrored.rounded.CallMade
 import androidx.compose.material.icons.automirrored.rounded.CallReceived
 import androidx.compose.material.icons.rounded.CheckCircle
 import androidx.compose.material.icons.rounded.GraphicEq
+import androidx.compose.material.icons.rounded.NotificationsActive
 import androidx.compose.material.icons.rounded.PhoneAndroid
 import androidx.compose.material.icons.rounded.PhoneForwarded
+import androidx.compose.material.icons.rounded.PlayArrow
 import androidx.compose.material.icons.rounded.Sensors
+import androidx.compose.material.icons.rounded.Stop
 import androidx.compose.material.icons.rounded.Vibration
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.OutlinedButton
@@ -48,11 +52,13 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import com.example.R
+import com.example.data.model.RingtonePreset
 import com.example.data.model.SoundProfile
 import com.example.data.model.TelemetrySettings
 import com.example.ui.theme.CarbonPanel
 import com.example.ui.theme.CyanBorderGlow
 import com.example.ui.theme.DeepCyanContainer
+import com.example.ui.theme.ElectricCyan
 import com.example.ui.theme.ElevatedCarbon
 import com.example.ui.theme.GraphiteBorder
 import com.example.ui.theme.NeonCyan
@@ -67,6 +73,7 @@ import com.example.ui.theme.VoidBlack
 @Composable
 fun SettingsAudioSheet(
     settings: TelemetrySettings,
+    previewingRingtone: RingtonePreset?,
     isDefaultDialer: Boolean,
     hasAllPhonePermissions: Boolean,
     onDismiss: () -> Unit,
@@ -74,6 +81,9 @@ fun SettingsAudioSheet(
     onToggleHaptics: (Boolean) -> Unit,
     onToggleAutoHandoff: (Boolean) -> Unit,
     onSelectSoundProfile: (SoundProfile) -> Unit,
+    onSelectRingtone: (RingtonePreset) -> Unit,
+    onTogglePreviewRingtone: (RingtonePreset) -> Unit,
+    onPickSystemRingtone: () -> Unit,
     onRequestDefaultDialer: () -> Unit,
     onRequestPhonePermissions: () -> Unit,
     onPreviewOutgoingSatellite: () -> Unit,
@@ -291,6 +301,122 @@ fun SettingsAudioSheet(
                                 style = MaterialTheme.typography.bodyMedium,
                                 color = SilverGrey,
                             )
+                        }
+                    }
+                }
+            }
+
+            Spacer(modifier = Modifier.height(18.dp))
+            HorizontalDivider(color = GraphiteBorder)
+            Spacer(modifier = Modifier.height(16.dp))
+
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Icon(
+                    imageVector = Icons.Rounded.NotificationsActive,
+                    contentDescription = null,
+                    tint = NeonCyan,
+                    modifier = Modifier.size(18.dp),
+                )
+                Spacer(modifier = Modifier.width(8.dp))
+                Text(
+                    text = "INCOMING RINGTONE",
+                    style = MaterialTheme.typography.labelMedium,
+                    color = NeonCyan,
+                )
+            }
+            Spacer(modifier = Modifier.height(8.dp))
+
+            RingtonePreset.entries.forEach { preset ->
+                val selected = settings.ringtonePreset == preset
+                val isPreviewing = previewingRingtone == preset
+                Surface(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(vertical = 4.dp)
+                        .clickable { onSelectRingtone(preset) }
+                        .testTag("ringtone_preset_${preset.name.lowercase()}"),
+                    shape = RoundedCornerShape(6.dp),
+                    color = if (selected) DeepCyanContainer.copy(alpha = 0.65f) else CarbonPanel,
+                    border = BorderStroke(1.dp, if (selected) NeonCyan else GraphiteBorder),
+                ) {
+                    Column(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(horizontal = 12.dp, vertical = 10.dp),
+                    ) {
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            RadioButton(
+                                selected = selected,
+                                onClick = { onSelectRingtone(preset) },
+                                colors = RadioButtonDefaults.colors(
+                                    selectedColor = NeonCyan,
+                                    unselectedColor = SlateGrey,
+                                ),
+                            )
+                            Spacer(modifier = Modifier.width(8.dp))
+                            Column(modifier = Modifier.weight(1f)) {
+                                Text(
+                                    text = preset.label,
+                                    style = MaterialTheme.typography.titleMedium,
+                                    color = PureWhite,
+                                )
+                                Text(
+                                    text = if (preset == RingtonePreset.SYSTEM_RINGTONE) {
+                                        settings.systemRingtoneName ?: "Default System Ringtone"
+                                    } else {
+                                        preset.description
+                                    },
+                                    style = MaterialTheme.typography.bodyMedium,
+                                    color = if (preset == RingtonePreset.SYSTEM_RINGTONE) ElectricCyan else SilverGrey,
+                                )
+                            }
+                            IconButton(
+                                onClick = { onTogglePreviewRingtone(preset) },
+                                modifier = Modifier
+                                    .size(48.dp)
+                                    .testTag("ringtone_preview_${preset.name.lowercase()}"),
+                            ) {
+                                Icon(
+                                    imageVector = if (isPreviewing) Icons.Rounded.Stop else Icons.Rounded.PlayArrow,
+                                    contentDescription = if (isPreviewing) {
+                                        "Stop ${preset.label} preview"
+                                    } else {
+                                        "Preview ${preset.label}"
+                                    },
+                                    tint = if (isPreviewing || selected) NeonCyan else SilverGrey,
+                                )
+                            }
+                        }
+
+                        if (preset == RingtonePreset.SYSTEM_RINGTONE) {
+                            Spacer(modifier = Modifier.height(6.dp))
+                            OutlinedButton(
+                                onClick = onPickSystemRingtone,
+                                shape = RectangleShape,
+                                border = BorderStroke(1.dp, NeonCyan.copy(alpha = 0.65f)),
+                                colors = ButtonDefaults.outlinedButtonColors(
+                                    containerColor = ElevatedCarbon,
+                                    contentColor = PureWhite,
+                                ),
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .padding(start = 48.dp)
+                                    .height(48.dp)
+                                    .testTag("pick_device_ringtone_button"),
+                            ) {
+                                Text(
+                                    text = if (settings.systemRingtoneUri != null) {
+                                        "CHANGE DEVICE RINGTONE"
+                                    } else {
+                                        "CHOOSE FROM DEVICE"
+                                    },
+                                    style = MaterialTheme.typography.labelLarge,
+                                    color = NeonCyan,
+                                )
+                            }
                         }
                     }
                 }

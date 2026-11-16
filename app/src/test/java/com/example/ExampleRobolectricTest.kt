@@ -3,6 +3,8 @@ package com.example
 import android.app.Application
 import android.content.Context
 import androidx.test.core.app.ApplicationProvider
+import com.example.data.model.RingtonePreset
+import com.example.data.model.TelemetrySettings
 import com.example.data.repository.ContactsRepository
 import com.example.telephony.CallController
 import com.example.ui.LinkViewModel
@@ -56,5 +58,11 @@ class ExampleRobolectricTest {
         vm.previewOutgoingSatellite()
         vm.rejectOrEndLiveCall()
         assertNull(vm.uiState.value.transmissionState)
+    }
+
+    @Test
+    fun `ringtone presets include multiple choices and default to crystal beacon`() {
+        assertEquals(7, RingtonePreset.entries.size)
+        assertEquals(RingtonePreset.CRYSTAL_BEACON, TelemetrySettings().ringtonePreset)
     }
 }

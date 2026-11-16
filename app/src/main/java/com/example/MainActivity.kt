@@ -2,13 +2,16 @@ package com.example
 
 import android.Manifest
 import android.annotation.SuppressLint
+import android.app.Activity
 import android.content.Context
 import android.content.Intent
 import android.graphics.Color as AndroidColor
+import android.media.RingtoneManager
 import android.net.Uri
 import android.os.Build
 import android.os.Bundle
 import android.telecom.TelecomManager
+import androidx.core.content.IntentCompat
 import androidx.activity.ComponentActivity
 import androidx.activity.SystemBarStyle
 import androidx.activity.compose.rememberLauncherForActivityResult
@@ -162,6 +165,40 @@ fun LinkAppRoot(viewModel: LinkViewModel) {
         contract = ActivityResultContracts.StartActivityForResult(),
     ) {
         viewModel.refreshPermissionsAndData()
+    }
+
+    val ringtonePickerLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.StartActivityForResult(),
+    ) { result ->
+        if (result.resultCode == Activity.RESULT_OK) {
+            val pickedUri = result.data?.let { intent ->
+                IntentCompat.getParcelableExtra(
+                    intent,
+                    RingtoneManager.EXTRA_RINGTONE_PICKED_URI,
+                    Uri::class.java,
+                )
+            }
+            if (pickedUri != null) {
+                val title = runCatching {
+                    RingtoneManager.getRingtone(context, pickedUri)?.getTitle(context)
+                }.getOrNull()
+                viewModel.setSystemRingtone(pickedUri.toString(), title)
+            }
+        }
+    }
+
+    val launchRingtonePicker: () -> Unit = {
+        val currentUri = uiState.settings.systemRingtoneUri
+            ?.let { runCatching { Uri.parse(it) }.getOrNull() }
+            ?: RingtoneManager.getDefaultUri(RingtoneManager.TYPE_RINGTONE)
+        val pickerIntent = Intent(RingtoneManager.ACTION_RINGTONE_PICKER).apply {
+            putExtra(RingtoneManager.EXTRA_RINGTONE_TYPE, RingtoneManager.TYPE_RINGTONE)
+            putExtra(RingtoneManager.EXTRA_RINGTONE_TITLE, "Select Incoming Ringtone")
+            putExtra(RingtoneManager.EXTRA_RINGTONE_SHOW_SILENT, false)
+            putExtra(RingtoneManager.EXTRA_RINGTONE_SHOW_DEFAULT, true)
+            putExtra(RingtoneManager.EXTRA_RINGTONE_EXISTING_URI, currentUri)
+        }
+        runCatching { ringtonePickerLauncher.launch(pickerIntent) }
     }
 
     val launchDefaultDialerPrompt: () -> Unit = {
@@ -406,6 +443,7 @@ fun LinkAppRoot(viewModel: LinkViewModel) {
         if (uiState.isSettingsSheetOpen) {
             SettingsAudioSheet(
                 settings = uiState.settings,
+                previewingRingtone = uiState.previewingRingtone,
                 isDefaultDialer = uiState.isDefaultDialer,
                 hasAllPhonePermissions = uiState.hasPhoneStatePermission &&
                     uiState.hasCallPhonePermission &&
@@ -415,6 +453,9 @@ fun LinkAppRoot(viewModel: LinkViewModel) {
                 onToggleHaptics = viewModel::setHapticFeedbackEnabled,
                 onToggleAutoHandoff = viewModel::setAutoHandoffToDialer,
                 onSelectSoundProfile = viewModel::setSoundProfile,
+                onSelectRingtone = viewModel::setRingtonePreset,
+                onTogglePreviewRingtone = viewModel::toggleRingtonePreview,
+                onPickSystemRingtone = launchRingtonePicker,
                 onRequestDefaultDialer = launchDefaultDialerPrompt,
                 onRequestPhonePermissions = requestFullPhonePermissions,
                 onPreviewOutgoingSatellite = viewModel::previewOutgoingSatellite,
