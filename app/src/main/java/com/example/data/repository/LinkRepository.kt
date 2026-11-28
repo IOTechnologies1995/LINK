@@ -6,10 +6,12 @@ import com.example.data.local.CallHistoryEntity
 import com.example.data.local.PinnedContactDao
 import com.example.data.local.PinnedContactEntity
 import com.example.data.local.SettingsDataStore
+import com.example.data.model.CallAnimationStyle
 import com.example.data.model.CallDirection
 import com.example.data.model.CallHistoryItem
 import com.example.data.model.CarrierStatus
 import com.example.data.model.ContactItem
+import com.example.data.model.InterfaceColorTheme
 import com.example.data.model.RingtonePreset
 import com.example.data.model.SoundProfile
 import com.example.data.model.TelemetrySettings
@@ -141,4 +143,8 @@ class LinkRepository(
     suspend fun setSoundProfile(profile: SoundProfile) = settingsDataStore.setSoundProfile(profile)
     suspend fun setRingtonePreset(preset: RingtonePreset) = settingsDataStore.setRingtonePreset(preset)
     suspend fun setSystemRingtone(uri: String?, name: String?) = settingsDataStore.setSystemRingtone(uri, name)
+    suspend fun setOutgoingAnimation(style: CallAnimationStyle) = settingsDataStore.setOutgoingAnimation(style)
+    suspend fun setIncomingAnimation(style: CallAnimationStyle) = settingsDataStore.setIncomingAnimation(style)
+    suspend fun setInterfaceColorTheme(theme: InterfaceColorTheme) = settingsDataStore.setInterfaceColorTheme(theme)
+    suspend fun setCustomAccentArgb(argb: Long) = settingsDataStore.setCustomAccentArgb(argb)
 }

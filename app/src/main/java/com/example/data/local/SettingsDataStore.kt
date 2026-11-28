@@ -5,8 +5,11 @@ import androidx.datastore.core.DataStore
 import androidx.datastore.preferences.core.Preferences
 import androidx.datastore.preferences.core.booleanPreferencesKey
 import androidx.datastore.preferences.core.edit
+import androidx.datastore.preferences.core.longPreferencesKey
 import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.datastore.preferences.preferencesDataStore
+import com.example.data.model.CallAnimationStyle
+import com.example.data.model.InterfaceColorTheme
 import com.example.data.model.RingtonePreset
 import com.example.data.model.SoundProfile
 import com.example.data.model.TelemetrySettings
@@ -26,6 +29,10 @@ class SettingsDataStore(private val context: Context) {
         val RINGTONE_PRESET = stringPreferencesKey("ringtone_preset")
         val SYSTEM_RINGTONE_URI = stringPreferencesKey("system_ringtone_uri")
         val SYSTEM_RINGTONE_NAME = stringPreferencesKey("system_ringtone_name")
+        val OUTGOING_ANIMATION = stringPreferencesKey("outgoing_animation")
+        val INCOMING_ANIMATION = stringPreferencesKey("incoming_animation")
+        val INTERFACE_COLOR_THEME = stringPreferencesKey("interface_color_theme")
+        val CUSTOM_ACCENT_ARGB = longPreferencesKey("custom_accent_argb")
     }
 
     val settings: Flow<TelemetrySettings> = context.linkSettingsDataStore.data.map { prefs ->
@@ -35,6 +42,17 @@ class SettingsDataStore(private val context: Context) {
         val ringtoneName = prefs[Keys.RINGTONE_PRESET] ?: RingtonePreset.CRYSTAL_BEACON.name
         val ringtonePreset = RingtonePreset.entries.firstOrNull { it.name == ringtoneName }
             ?: RingtonePreset.CRYSTAL_BEACON
+        val outAnimName = prefs[Keys.OUTGOING_ANIMATION] ?: CallAnimationStyle.ORBITAL_SATELLITE.name
+        val outgoingAnim = CallAnimationStyle.entries.firstOrNull { it.name == outAnimName }
+            ?: CallAnimationStyle.ORBITAL_SATELLITE
+        val inAnimName = prefs[Keys.INCOMING_ANIMATION] ?: CallAnimationStyle.ORBITAL_SATELLITE.name
+        val incomingAnim = CallAnimationStyle.entries.firstOrNull { it.name == inAnimName }
+            ?: CallAnimationStyle.ORBITAL_SATELLITE
+        val themeName = prefs[Keys.INTERFACE_COLOR_THEME] ?: InterfaceColorTheme.CYBER_CYAN.name
+        val colorTheme = InterfaceColorTheme.entries.firstOrNull { it.name == themeName }
+            ?: InterfaceColorTheme.CYBER_CYAN
+        val customAccent = prefs[Keys.CUSTOM_ACCENT_ARGB] ?: InterfaceColorTheme.CYBER_CYAN.defaultArgb
+
         TelemetrySettings(
             soundEffectsEnabled = prefs[Keys.SOUND_ENABLED] ?: true,
             hapticFeedbackEnabled = prefs[Keys.HAPTIC_ENABLED] ?: true,
@@ -43,6 +61,10 @@ class SettingsDataStore(private val context: Context) {
             ringtonePreset = ringtonePreset,
             systemRingtoneUri = prefs[Keys.SYSTEM_RINGTONE_URI]?.takeIf { it.isNotBlank() },
             systemRingtoneName = prefs[Keys.SYSTEM_RINGTONE_NAME]?.takeIf { it.isNotBlank() },
+            outgoingAnimation = outgoingAnim,
+            incomingAnimation = incomingAnim,
+            interfaceColorTheme = colorTheme,
+            customAccentArgb = customAccent,
         )
     }
 
@@ -78,6 +100,25 @@ class SettingsDataStore(private val context: Context) {
             } else {
                 prefs[Keys.SYSTEM_RINGTONE_NAME] = name
             }
+        }
+    }
+
+    suspend fun setOutgoingAnimation(style: CallAnimationStyle) {
+        context.linkSettingsDataStore.edit { it[Keys.OUTGOING_ANIMATION] = style.name }
+    }
+
+    suspend fun setIncomingAnimation(style: CallAnimationStyle) {
+        context.linkSettingsDataStore.edit { it[Keys.INCOMING_ANIMATION] = style.name }
+    }
+
+    suspend fun setInterfaceColorTheme(theme: InterfaceColorTheme) {
+        context.linkSettingsDataStore.edit { it[Keys.INTERFACE_COLOR_THEME] = theme.name }
+    }
+
+    suspend fun setCustomAccentArgb(argb: Long) {
+        context.linkSettingsDataStore.edit {
+            it[Keys.CUSTOM_ACCENT_ARGB] = argb
+            it[Keys.INTERFACE_COLOR_THEME] = InterfaceColorTheme.CUSTOM.name
         }
     }
 }

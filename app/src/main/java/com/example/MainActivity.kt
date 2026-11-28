@@ -68,7 +68,9 @@ import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
 import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
+import com.example.telephony.CallController
 import com.example.ui.CallLaunchRequest
+import com.example.ui.LinkUiState
 import com.example.ui.LinkViewModel
 import com.example.ui.components.LinkHeaderBar
 import com.example.ui.components.SatelliteTransmissionOverlay
@@ -76,10 +78,9 @@ import com.example.ui.components.SettingsAudioSheet
 import com.example.ui.screens.ContactsScreen
 import com.example.ui.screens.DialerScreen
 import com.example.ui.screens.HistoryScreen
-import com.example.ui.theme.DeepCyanContainer
 import com.example.ui.theme.GraphiteBorder
 import com.example.ui.theme.LinkTheme
-import com.example.ui.theme.NeonCyan
+import com.example.ui.theme.LocalLinkColors
 import com.example.ui.theme.ObsidianSurface
 import com.example.ui.theme.SilverGrey
 import com.example.ui.theme.VoidBlack
@@ -114,8 +115,9 @@ class MainActivity : ComponentActivity() {
         )
         handleIncomingDialIntent(intent)
         setContent {
-            LinkTheme {
-                LinkAppRoot(viewModel = linkViewModel)
+            val uiState by linkViewModel.uiState.collectAsStateWithLifecycle()
+            LinkTheme(accentArgb = uiState.settings.activeAccentArgb) {
+                LinkAppRoot(viewModel = linkViewModel, uiState = uiState)
             }
         }
     }
@@ -138,8 +140,12 @@ class MainActivity : ComponentActivity() {
 }
 
 @Composable
-fun LinkAppRoot(viewModel: LinkViewModel) {
-    val uiState by viewModel.uiState.collectAsStateWithLifecycle()
+fun LinkAppRoot(
+    viewModel: LinkViewModel,
+    uiState: LinkUiState,
+) {
+    val isProximityNear by CallController.isProximityNear.collectAsStateWithLifecycle()
+    val linkColors = LocalLinkColors.current
     val context = LocalContext.current
     val navController = rememberNavController()
 
@@ -265,7 +271,7 @@ fun LinkAppRoot(viewModel: LinkViewModel) {
             .background(
                 Brush.verticalGradient(
                     colors = listOf(
-                        Color(0xFF07111A),
+                        linkColors.backgroundTopTint,
                         VoidBlack,
                         VoidBlack,
                     )
@@ -309,9 +315,9 @@ fun LinkAppRoot(viewModel: LinkViewModel) {
                                             )
                                         },
                                         colors = NavigationBarItemDefaults.colors(
-                                            selectedIconColor = NeonCyan,
-                                            selectedTextColor = NeonCyan,
-                                            indicatorColor = DeepCyanContainer,
+                                            selectedIconColor = linkColors.accent,
+                                            selectedTextColor = linkColors.accent,
+                                            indicatorColor = linkColors.accentContainer,
                                             unselectedIconColor = SilverGrey,
                                             unselectedTextColor = SilverGrey,
                                         ),
@@ -355,9 +361,9 @@ fun LinkAppRoot(viewModel: LinkViewModel) {
                                         )
                                     },
                                     colors = NavigationRailItemDefaults.colors(
-                                        selectedIconColor = NeonCyan,
-                                        selectedTextColor = NeonCyan,
-                                        indicatorColor = DeepCyanContainer,
+                                        selectedIconColor = linkColors.accent,
+                                        selectedTextColor = linkColors.accent,
+                                        indicatorColor = linkColors.accentContainer,
                                         unselectedIconColor = SilverGrey,
                                         unselectedTextColor = SilverGrey,
                                     ),
@@ -456,6 +462,10 @@ fun LinkAppRoot(viewModel: LinkViewModel) {
                 onSelectRingtone = viewModel::setRingtonePreset,
                 onTogglePreviewRingtone = viewModel::toggleRingtonePreview,
                 onPickSystemRingtone = launchRingtonePicker,
+                onSelectOutgoingAnimation = viewModel::setOutgoingAnimation,
+                onSelectIncomingAnimation = viewModel::setIncomingAnimation,
+                onSelectColorTheme = viewModel::setInterfaceColorTheme,
+                onCustomAccentChange = viewModel::setCustomAccentArgb,
                 onRequestDefaultDialer = launchDefaultDialerPrompt,
                 onRequestPhonePermissions = requestFullPhonePermissions,
                 onPreviewOutgoingSatellite = viewModel::previewOutgoingSatellite,
@@ -466,6 +476,9 @@ fun LinkAppRoot(viewModel: LinkViewModel) {
         uiState.transmissionState?.let { txState ->
             SatelliteTransmissionOverlay(
                 state = txState,
+                outgoingAnimation = uiState.settings.outgoingAnimation,
+                incomingAnimation = uiState.settings.incomingAnimation,
+                isProximityNear = isProximityNear,
                 onHandoffNow = viewModel::handoffToDialerNow,
                 onAnswer = viewModel::answerLiveCall,
                 onRejectOrHangup = viewModel::rejectOrEndLiveCall,

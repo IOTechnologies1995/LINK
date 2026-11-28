@@ -3,7 +3,7 @@
     <string name="nav_dialer">Dialer</string>
     <string name="nav_contacts">Contacts</string>
     <string name="nav_history">History</string>
-    <string name="app_tagline">ORBITAL CELLULAR INTERFACE</string>
+    <string name="app_tagline">SL8 Cellular</string>
     <string name="sim_ready">CARRIER READY</string>
     <string name="sim_no_card">NO SIM DETECTED</string>
     <string name="dialer_placeholder">ENTER NUMBER</string>
@@ -42,7 +42,7 @@
     <string name="phone_state_permission_body">Grant Phone, Call Log, and Notification permissions for direct cellular calling and live call control.</string>
     <string name="phone_state_permission_grant">GRANT PERMISSIONS</string>
     <string name="default_dialer_banner_title">Set LINK as Default Phone App</string>
-    <string name="default_dialer_banner_body">Handle incoming and outgoing cellular calls directly with LINK\'s orbital interface.</string>
+    <string name="default_dialer_banner_body">Handle incoming and outgoing cellular calls directly with SL8 Cellular.</string>
     <string name="default_dialer_action">SET DEFAULT</string>
     <string name="default_dialer_active">DEFAULT PHONE APP</string>
 </resources>

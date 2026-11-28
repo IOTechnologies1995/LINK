@@ -13,12 +13,14 @@ import androidx.lifecycle.viewModelScope
 import com.example.audio.SoundEngine
 import com.example.data.local.LinkDatabase
 import com.example.data.local.SettingsDataStore
+import com.example.data.model.CallAnimationStyle
 import com.example.data.model.CallDirection
 import com.example.data.model.CallHistoryItem
 import com.example.data.model.CarrierStatus
 import com.example.data.model.CellularCallState
 import com.example.data.model.ContactItem
 import com.example.data.model.HistoryFilter
+import com.example.data.model.InterfaceColorTheme
 import com.example.data.model.RingtonePreset
 import com.example.data.model.SatelliteTransmissionState
 import com.example.data.model.SoundProfile
@@ -766,6 +768,33 @@ class LinkViewModel(application: Application) : AndroidViewModel(application) {
                 _previewingRingtone.value = null
             },
         )
+    }
+
+    fun setOutgoingAnimation(style: CallAnimationStyle) {
+        viewModelScope.launch {
+            repository.setOutgoingAnimation(style)
+            playUiClick()
+        }
+    }
+
+    fun setIncomingAnimation(style: CallAnimationStyle) {
+        viewModelScope.launch {
+            repository.setIncomingAnimation(style)
+            playUiClick()
+        }
+    }
+
+    fun setInterfaceColorTheme(theme: InterfaceColorTheme) {
+        viewModelScope.launch {
+            repository.setInterfaceColorTheme(theme)
+            playUiClick()
+        }
+    }
+
+    fun setCustomAccentArgb(argb: Long) {
+        viewModelScope.launch {
+            repository.setCustomAccentArgb(argb)
+        }
     }
 
     fun playUiClick() {

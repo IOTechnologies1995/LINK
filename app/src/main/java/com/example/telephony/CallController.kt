@@ -24,6 +24,7 @@ data class ActiveTelecomCallSnapshot(
     val connectTimeMillis: Long,
     val isMuted: Boolean,
     val isSpeakerOn: Boolean,
+    val audioRoute: Int,
     val canHold: Boolean,
 )
 
@@ -44,6 +45,11 @@ object CallController {
 
     private val _isMuted = MutableStateFlow(false)
     private val _isSpeakerOn = MutableStateFlow(false)
+    @Suppress("DEPRECATION")
+    private val _audioRoute = MutableStateFlow(CallAudioState.ROUTE_EARPIECE)
+
+    private val _isProximityNear = MutableStateFlow(false)
+    val isProximityNear: StateFlow<Boolean> = _isProximityNear.asStateFlow()
 
     fun attachService(service: InCallService) {
         serviceRef = WeakReference(service)
@@ -51,6 +57,25 @@ object CallController {
 
     fun detachService() {
         serviceRef = null
+        _isProximityNear.value = false
+    }
+
+    fun updateProximityNear(isNear: Boolean) {
+        _isProximityNear.value = isNear
+    }
+
+    @Suppress("DEPRECATION")
+    fun shouldEngageProximityLock(snapshot: ActiveTelecomCallSnapshot?): Boolean {
+        if (snapshot == null) return false
+        val isActivePhase = snapshot.state != Call.STATE_RINGING &&
+            snapshot.state != Call.STATE_DISCONNECTING &&
+            snapshot.state != Call.STATE_DISCONNECTED
+        if (!isActivePhase) return false
+        if (snapshot.isSpeakerOn) return false
+        val handsFreeMask = CallAudioState.ROUTE_SPEAKER or
+            CallAudioState.ROUTE_BLUETOOTH or
+            CallAudioState.ROUTE_WIRED_HEADSET
+        return (snapshot.audioRoute and handsFreeMask) == 0
     }
 
     fun onCallAdded(call: Call) {
@@ -104,6 +129,7 @@ object CallController {
     fun onCallAudioStateChanged(audioState: CallAudioState?) {
         if (audioState == null) return
         _isMuted.value = audioState.isMuted
+        _audioRoute.value = audioState.route
         _isSpeakerOn.value = audioState.route == CallAudioState.ROUTE_SPEAKER
         val call = currentCall ?: return
         val state = resolveState(call)
@@ -151,6 +177,9 @@ object CallController {
         _activeCall.value = null
         _isMuted.value = false
         _isSpeakerOn.value = false
+        @Suppress("DEPRECATION")
+        _audioRoute.value = CallAudioState.ROUTE_EARPIECE
+        _isProximityNear.value = false
         _callEndedEvents.tryEmit(Unit)
     }
 
@@ -167,6 +196,11 @@ object CallController {
         val service = serviceRef?.get()
         val nextSpeaker = !_isSpeakerOn.value
         _isSpeakerOn.value = nextSpeaker
+        _audioRoute.value = if (nextSpeaker) {
+            CallAudioState.ROUTE_SPEAKER
+        } else {
+            CallAudioState.ROUTE_EARPIECE
+        }
         if (service != null) {
             val route = if (nextSpeaker) {
                 CallAudioState.ROUTE_SPEAKER
@@ -208,6 +242,9 @@ object CallController {
         _activeCall.value = null
         _isMuted.value = false
         _isSpeakerOn.value = false
+        @Suppress("DEPRECATION")
+        _audioRoute.value = CallAudioState.ROUTE_EARPIECE
+        _isProximityNear.value = false
         if (!alreadyTerminated) {
             _callEndedEvents.tryEmit(Unit)
         }
@@ -261,6 +298,7 @@ object CallController {
             connectTimeMillis = connectTime,
             isMuted = _isMuted.value,
             isSpeakerOn = _isSpeakerOn.value,
+            audioRoute = _audioRoute.value,
             canHold = canHold,
         )
     }

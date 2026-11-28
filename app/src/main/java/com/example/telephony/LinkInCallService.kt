@@ -19,18 +19,27 @@ import kotlinx.coroutines.launch
 class LinkInCallService : InCallService() {
     private val serviceScope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
     private var observerJob: Job? = null
+    private var proximityJob: Job? = null
+    private lateinit var proximityLockManager: ProximityLockManager
 
     override fun onCreate() {
         super.onCreate()
+        proximityLockManager = ProximityLockManager(this)
         CallController.attachService(this)
         CallNotificationManager.ensureChannels(this)
         observerJob = serviceScope.launch {
             CallController.activeCall.collect { snapshot ->
+                proximityLockManager.setEnabled(CallController.shouldEngageProximityLock(snapshot))
                 if (snapshot == null) {
                     CallNotificationManager.cancel(this@LinkInCallService)
                 } else {
                     CallNotificationManager.showCallNotification(this@LinkInCallService, snapshot)
                 }
+            }
+        }
+        proximityJob = serviceScope.launch {
+            proximityLockManager.isNearProximity.collect { isNear ->
+                CallController.updateProximityNear(isNear)
             }
         }
     }
@@ -71,7 +80,9 @@ class LinkInCallService : InCallService() {
     override fun onDestroy() {
         super.onDestroy()
         observerJob?.cancel()
+        proximityJob?.cancel()
         serviceScope.cancel()
+        proximityLockManager.forceRelease()
         CallNotificationManager.cancel(this)
         CallController.detachService()
     }

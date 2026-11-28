@@ -62,18 +62,14 @@ import androidx.compose.ui.unit.sp
 import com.example.R
 import com.example.data.model.ContactItem
 import com.example.ui.theme.CarbonPanel
-import com.example.ui.theme.CyanBorderGlow
-import com.example.ui.theme.CyanGlowSoft
-import com.example.ui.theme.DeepCyanContainer
 import com.example.ui.theme.ElevatedCarbon
 import com.example.ui.theme.GraphiteBorder
 import com.example.ui.theme.JetBrainsMonoFontFamily
-import com.example.ui.theme.NeonCyan
+import com.example.ui.theme.LocalLinkColors
 import com.example.ui.theme.OutfitFontFamily
 import com.example.ui.theme.PureWhite
 import com.example.ui.theme.SilverGrey
 import com.example.ui.theme.SlateGrey
-import com.example.ui.theme.VoidBlack
 
 private data class DialKey(
     val digit: Char,
@@ -102,6 +98,7 @@ fun DialerScreen(
 ) {
     val context = LocalContext.current
     val clipboard = LocalClipboardManager.current
+    val linkColors = LocalLinkColors.current
 
     BoxWithConstraints(
         modifier = modifier
@@ -134,7 +131,7 @@ fun DialerScreen(
                 color = CarbonPanel.copy(alpha = 0.88f),
                 border = BorderStroke(
                     width = 1.dp,
-                    color = if (dialedNumber.isNotEmpty()) CyanBorderGlow else GraphiteBorder,
+                    color = if (dialedNumber.isNotEmpty()) linkColors.accentBorderGlow else GraphiteBorder,
                 ),
             ) {
                 Column(
@@ -151,7 +148,7 @@ fun DialerScreen(
                         Text(
                             text = "TERMINAL // READY",
                             style = MaterialTheme.typography.labelSmall,
-                            color = if (dialedNumber.isNotEmpty()) NeonCyan else SlateGrey,
+                            color = if (dialedNumber.isNotEmpty()) linkColors.accent else SlateGrey,
                         )
                         Row(horizontalArrangement = Arrangement.spacedBy(2.dp)) {
                             if (dialedNumber.isNotEmpty()) {
@@ -241,13 +238,13 @@ fun DialerScreen(
                             Surface(
                                 modifier = Modifier.padding(top = 8.dp),
                                 shape = RoundedCornerShape(3.dp),
-                                color = DeepCyanContainer,
-                                border = BorderStroke(1.dp, NeonCyan.copy(alpha = 0.6f)),
+                                color = linkColors.accentContainer,
+                                border = BorderStroke(1.dp, linkColors.accent.copy(alpha = 0.6f)),
                             ) {
                                 Text(
                                     text = "${contact.name} • ${contact.label}",
                                     style = MaterialTheme.typography.labelMedium,
-                                    color = NeonCyan,
+                                    color = linkColors.accent,
                                     modifier = Modifier.padding(horizontal = 12.dp, vertical = 4.dp),
                                 )
                             }
@@ -299,7 +296,7 @@ fun DialerScreen(
                         Icon(
                             imageVector = Icons.Rounded.SatelliteAlt,
                             contentDescription = null,
-                            tint = if (dialedNumber.isNotEmpty()) NeonCyan.copy(alpha = 0.85f) else SlateGrey.copy(alpha = 0.45f),
+                            tint = if (dialedNumber.isNotEmpty()) linkColors.accent.copy(alpha = 0.85f) else SlateGrey.copy(alpha = 0.45f),
                             modifier = Modifier.size(20.dp),
                         )
                     }
@@ -311,7 +308,7 @@ fun DialerScreen(
                     onClick = { if (canCall) onCall() },
                     enabled = canCall,
                     shape = RectangleShape,
-                    color = if (canCall) NeonCyan else ElevatedCarbon,
+                    color = if (canCall) linkColors.accent else ElevatedCarbon,
                     border = BorderStroke(
                         width = 1.dp,
                         color = if (canCall) PureWhite.copy(alpha = 0.85f) else GraphiteBorder,
@@ -323,7 +320,7 @@ fun DialerScreen(
                             if (canCall) {
                                 drawRect(
                                     brush = Brush.radialGradient(
-                                        colors = listOf(CyanGlowSoft, Color.Transparent),
+                                        colors = listOf(linkColors.accentGlowSoft, Color.Transparent),
                                     ),
                                 )
                             }
@@ -338,7 +335,7 @@ fun DialerScreen(
                         Icon(
                             imageVector = Icons.Rounded.Call,
                             contentDescription = stringResource(R.string.action_call),
-                            tint = if (canCall) VoidBlack else SlateGrey,
+                            tint = if (canCall) linkColors.onAccent else SlateGrey,
                             modifier = Modifier.size(20.dp),
                         )
                         Spacer(modifier = Modifier.width(8.dp))
@@ -349,7 +346,7 @@ fun DialerScreen(
                                 fontWeight = FontWeight.Medium,
                                 letterSpacing = 3.sp,
                             ),
-                            color = if (canCall) VoidBlack else SlateGrey,
+                            color = if (canCall) linkColors.onAccent else SlateGrey,
                         )
                     }
                 }
@@ -398,13 +395,14 @@ private fun SharpRectDialKey(
 ) {
     val interactionSource = remember { MutableInteractionSource() }
     val isPressed by interactionSource.collectIsPressedAsState()
+    val linkColors = LocalLinkColors.current
 
     Surface(
         shape = RectangleShape,
-        color = if (isPressed) DeepCyanContainer else CarbonPanel.copy(alpha = 0.92f),
+        color = if (isPressed) linkColors.accentContainer else CarbonPanel.copy(alpha = 0.92f),
         border = BorderStroke(
             width = if (isPressed) 1.5.dp else 1.dp,
-            color = if (isPressed) NeonCyan else GraphiteBorder,
+            color = if (isPressed) linkColors.accent else GraphiteBorder,
         ),
         modifier = modifier
             .minimumInteractiveComponentSize()
@@ -412,7 +410,7 @@ private fun SharpRectDialKey(
             .clip(RectangleShape)
             .combinedClickable(
                 interactionSource = interactionSource,
-                indication = ripple(color = NeonCyan),
+                indication = ripple(color = linkColors.accent),
                 onClick = onClick,
                 onLongClick = onLongClick,
             )
@@ -420,7 +418,7 @@ private fun SharpRectDialKey(
                 // Subtle corner telemetry ticks for sharp precision look
                 val tick = 5.dp.toPx()
                 val stroke = 1.4.dp.toPx()
-                val accent = if (isPressed) NeonCyan else NeonCyan.copy(alpha = 0.45f)
+                val accent = if (isPressed) linkColors.accent else linkColors.accent.copy(alpha = 0.45f)
                 drawLine(accent, Offset(0f, 0f), Offset(tick, 0f), stroke)
                 drawLine(accent, Offset(0f, 0f), Offset(0f, tick), stroke)
                 drawLine(accent, Offset(size.width - tick, size.height), Offset(size.width, size.height), stroke)
@@ -440,7 +438,7 @@ private fun SharpRectDialKey(
                     fontWeight = FontWeight.Light,
                     fontSize = if (height < 56.dp) 22.sp else 26.sp,
                 ),
-                color = if (isPressed) NeonCyan else PureWhite,
+                color = if (isPressed) linkColors.accent else PureWhite,
             )
             Text(
                 text = key.letters,

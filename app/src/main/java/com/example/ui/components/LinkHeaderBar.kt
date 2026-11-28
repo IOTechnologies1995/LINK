@@ -33,10 +33,8 @@ import androidx.compose.ui.unit.dp
 import com.example.R
 import com.example.data.model.CarrierStatus
 import com.example.ui.theme.CarbonPanel
-import com.example.ui.theme.CyanBorderGlow
-import com.example.ui.theme.DeepCyanContainer
 import com.example.ui.theme.GraphiteBorder
-import com.example.ui.theme.NeonCyan
+import com.example.ui.theme.LocalLinkColors
 import com.example.ui.theme.PureWhite
 import com.example.ui.theme.SignalEmerald
 import com.example.ui.theme.SilverGrey
@@ -50,6 +48,8 @@ fun LinkHeaderBar(
     onOpenSettings: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
+    val linkColors = LocalLinkColors.current
+
     Row(
         modifier = modifier
             .fillMaxWidth()
@@ -63,13 +63,13 @@ fun LinkHeaderBar(
                 modifier = Modifier.size(38.dp),
                 shape = RoundedCornerShape(4.dp),
                 color = CarbonPanel,
-                border = BorderStroke(1.2.dp, CyanBorderGlow),
+                border = BorderStroke(1.2.dp, linkColors.accentBorderGlow),
             ) {
                 Box(contentAlignment = Alignment.Center) {
                     Icon(
                         imageVector = Icons.Rounded.SatelliteAlt,
                         contentDescription = null,
-                        tint = NeonCyan,
+                        tint = linkColors.accent,
                         modifier = Modifier.size(18.dp),
                     )
                 }
@@ -84,7 +84,7 @@ fun LinkHeaderBar(
                 Text(
                     text = stringResource(R.string.app_tagline),
                     style = MaterialTheme.typography.labelSmall,
-                    color = NeonCyan,
+                    color = linkColors.accent,
                 )
             }
         }
@@ -97,8 +97,8 @@ fun LinkHeaderBar(
             if (!isDefaultDialer) {
                 Surface(
                     shape = RoundedCornerShape(4.dp),
-                    color = DeepCyanContainer,
-                    border = BorderStroke(1.dp, NeonCyan.copy(alpha = 0.8f)),
+                    color = linkColors.accentContainer,
+                    border = BorderStroke(1.dp, linkColors.accent.copy(alpha = 0.8f)),
                     modifier = Modifier
                         .clickable(onClick = onRequestDefaultDialer)
                         .testTag("header_set_default_dialer"),
@@ -106,7 +106,7 @@ fun LinkHeaderBar(
                     Text(
                         text = stringResource(R.string.default_dialer_action),
                         style = MaterialTheme.typography.labelSmall,
-                        color = NeonCyan,
+                        color = linkColors.accent,
                         modifier = Modifier.padding(horizontal = 10.dp, vertical = 7.dp),
                     )
                 }
@@ -156,7 +156,7 @@ fun LinkHeaderBar(
                     Icon(
                         imageVector = Icons.Rounded.Tune,
                         contentDescription = stringResource(R.string.settings_title),
-                        tint = NeonCyan,
+                        tint = linkColors.accent,
                         modifier = Modifier.size(20.dp),
                     )
                 }

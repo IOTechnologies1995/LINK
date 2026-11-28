@@ -2,10 +2,15 @@ package com.example
 
 import android.app.Application
 import android.content.Context
+import android.telecom.Call
+import android.telecom.CallAudioState
 import androidx.test.core.app.ApplicationProvider
+import com.example.data.model.CallAnimationStyle
+import com.example.data.model.InterfaceColorTheme
 import com.example.data.model.RingtonePreset
 import com.example.data.model.TelemetrySettings
 import com.example.data.repository.ContactsRepository
+import com.example.telephony.ActiveTelecomCallSnapshot
 import com.example.telephony.CallController
 import com.example.ui.LinkViewModel
 import kotlinx.coroutines.async
@@ -26,10 +31,10 @@ import org.robolectric.annotation.Config
 class ExampleRobolectricTest {
 
     @Test
-    fun `read app name from context`() {
+    fun `read app name and tagline from context`() {
         val context = ApplicationProvider.getApplicationContext<Context>()
-        val appName = context.getString(R.string.app_name)
-        assertEquals("LINK", appName)
+        assertEquals("LINK", context.getString(R.string.app_name))
+        assertEquals("SL8 Cellular", context.getString(R.string.app_tagline))
     }
 
     @Test
@@ -64,5 +69,41 @@ class ExampleRobolectricTest {
     fun `ringtone presets include multiple choices and default to crystal beacon`() {
         assertEquals(7, RingtonePreset.entries.size)
         assertEquals(RingtonePreset.CRYSTAL_BEACON, TelemetrySettings().ringtonePreset)
+    }
+
+    @Suppress("DEPRECATION")
+    @Test
+    fun `proximity lock engages on active earpiece calls and disengages on speaker or ringing`() {
+        val activeEarpiece = ActiveTelecomCallSnapshot(
+            state = Call.STATE_ACTIVE,
+            isIncoming = false,
+            phoneNumber = "5550100",
+            callerDisplayName = null,
+            connectTimeMillis = 0L,
+            isMuted = false,
+            isSpeakerOn = false,
+            audioRoute = CallAudioState.ROUTE_EARPIECE,
+            canHold = true,
+        )
+        assertTrue(CallController.shouldEngageProximityLock(activeEarpiece))
+        assertTrue(CallController.shouldEngageProximityLock(activeEarpiece.copy(state = Call.STATE_DIALING)))
+        assertFalse(CallController.shouldEngageProximityLock(activeEarpiece.copy(state = Call.STATE_RINGING)))
+        assertFalse(CallController.shouldEngageProximityLock(activeEarpiece.copy(isSpeakerOn = true, audioRoute = CallAudioState.ROUTE_SPEAKER)))
+        assertFalse(CallController.shouldEngageProximityLock(activeEarpiece.copy(audioRoute = CallAudioState.ROUTE_BLUETOOTH)))
+        assertFalse(CallController.shouldEngageProximityLock(null))
+    }
+
+    @Test
+    fun `custom animations and interface colors resolve accurately`() {
+        assertEquals(6, CallAnimationStyle.entries.size)
+        val settings = TelemetrySettings(
+            outgoingAnimation = CallAnimationStyle.HYPERSPACE_TUNNEL,
+            incomingAnimation = CallAnimationStyle.RADAR_SWEEP,
+            interfaceColorTheme = InterfaceColorTheme.CUSTOM,
+            customAccentArgb = 0xFFFF6600L,
+        )
+        assertEquals(CallAnimationStyle.HYPERSPACE_TUNNEL, settings.outgoingAnimation)
+        assertEquals(CallAnimationStyle.RADAR_SWEEP, settings.incomingAnimation)
+        assertEquals(0xFFFF6600L, settings.activeAccentArgb)
     }
 }

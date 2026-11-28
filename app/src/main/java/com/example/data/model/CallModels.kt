@@ -29,6 +29,26 @@ enum class RingtonePreset(val label: String, val description: String) {
     SYSTEM_RINGTONE("Device Ringtone", "Choose any ringtone from your phone's library"),
 }
 
+enum class CallAnimationStyle(val label: String, val description: String) {
+    ORBITAL_SATELLITE("Orbital Satellite", "Hovering satellite craft with telemetry signal beam"),
+    RADAR_SWEEP("Radar Sweep", "Rotating tactical sonar sweep with pulsing target blips"),
+    QUANTUM_CORE("Quantum Core", "Multi-axis gyroscope rings orbiting a plasma nucleus"),
+    WAVE_MATRIX("Wave Matrix", "Harmonic carrier waveforms & live frequency spectrum"),
+    HEX_GRID_PULSE("Hex Lattice", "Geometric hexagonal shield radiating energy shockwaves"),
+    HYPERSPACE_TUNNEL("Warp Tunnel", "Concentric deep-space vector warp conduits"),
+}
+
+enum class InterfaceColorTheme(val label: String, val defaultArgb: Long) {
+    CYBER_CYAN("Cyber Cyan", 0xFF00F0FFL),
+    EMERALD_MATRIX("Emerald", 0xFF00E676L),
+    SOLAR_AMBER("Solar Amber", 0xFFFFB300L),
+    CRIMSON_PULSE("Crimson", 0xFFFF3B5CL),
+    ULTRAVIOLET("Ultraviolet", 0xFFB366FFL),
+    COBALT_ION("Cobalt Ion", 0xFF3D8BFFL),
+    ICE_TITANIUM("Titanium", 0xFFE2F1FFL),
+    CUSTOM("Custom", 0xFF00F0FFL),
+}
+
 enum class TransmissionPhase {
     ACQUIRING_SATELLITE,
     UPLINK_LOCKED,
@@ -77,7 +97,18 @@ data class TelemetrySettings(
     val ringtonePreset: RingtonePreset = RingtonePreset.CRYSTAL_BEACON,
     val systemRingtoneUri: String? = null,
     val systemRingtoneName: String? = null,
-)
+    val outgoingAnimation: CallAnimationStyle = CallAnimationStyle.ORBITAL_SATELLITE,
+    val incomingAnimation: CallAnimationStyle = CallAnimationStyle.ORBITAL_SATELLITE,
+    val interfaceColorTheme: InterfaceColorTheme = InterfaceColorTheme.CYBER_CYAN,
+    val customAccentArgb: Long = 0xFF00F0FFL,
+) {
+    val activeAccentArgb: Long
+        get() = if (interfaceColorTheme == InterfaceColorTheme.CUSTOM) {
+            customAccentArgb
+        } else {
+            interfaceColorTheme.defaultArgb
+        }
+}
 
 data class CarrierStatus(
     val operatorName: String,

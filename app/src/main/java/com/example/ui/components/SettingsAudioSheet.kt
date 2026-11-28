@@ -52,22 +52,20 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import com.example.R
+import com.example.data.model.CallAnimationStyle
+import com.example.data.model.InterfaceColorTheme
 import com.example.data.model.RingtonePreset
 import com.example.data.model.SoundProfile
 import com.example.data.model.TelemetrySettings
 import com.example.ui.theme.CarbonPanel
-import com.example.ui.theme.CyanBorderGlow
-import com.example.ui.theme.DeepCyanContainer
-import com.example.ui.theme.ElectricCyan
 import com.example.ui.theme.ElevatedCarbon
 import com.example.ui.theme.GraphiteBorder
-import com.example.ui.theme.NeonCyan
+import com.example.ui.theme.LocalLinkColors
 import com.example.ui.theme.ObsidianSurface
 import com.example.ui.theme.PureWhite
 import com.example.ui.theme.SignalEmerald
 import com.example.ui.theme.SilverGrey
 import com.example.ui.theme.SlateGrey
-import com.example.ui.theme.VoidBlack
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -84,12 +82,17 @@ fun SettingsAudioSheet(
     onSelectRingtone: (RingtonePreset) -> Unit,
     onTogglePreviewRingtone: (RingtonePreset) -> Unit,
     onPickSystemRingtone: () -> Unit,
+    onSelectOutgoingAnimation: (CallAnimationStyle) -> Unit,
+    onSelectIncomingAnimation: (CallAnimationStyle) -> Unit,
+    onSelectColorTheme: (InterfaceColorTheme) -> Unit,
+    onCustomAccentChange: (Long) -> Unit,
     onRequestDefaultDialer: () -> Unit,
     onRequestPhonePermissions: () -> Unit,
     onPreviewOutgoingSatellite: () -> Unit,
     onPreviewIncomingSatellite: () -> Unit,
 ) {
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
+    val linkColors = LocalLinkColors.current
 
     ModalBottomSheet(
         onDismissRequest = onDismiss,
@@ -107,11 +110,11 @@ fun SettingsAudioSheet(
             Text(
                 text = stringResource(R.string.settings_title),
                 style = MaterialTheme.typography.headlineMedium,
-                color = NeonCyan,
+                color = linkColors.accent,
             )
             Spacer(modifier = Modifier.height(4.dp))
             Text(
-                text = "Configure default phone status, crystal sound synthesis, and orbital transmission controls.",
+                text = "Configure default phone status, interface colors, call animations, and crystal audio synthesis.",
                 style = MaterialTheme.typography.bodyMedium,
                 color = SilverGrey,
             )
@@ -121,8 +124,8 @@ fun SettingsAudioSheet(
             // Default Phone App Card
             Surface(
                 shape = RoundedCornerShape(6.dp),
-                color = if (isDefaultDialer) CarbonPanel else DeepCyanContainer.copy(alpha = 0.65f),
-                border = BorderStroke(1.dp, if (isDefaultDialer) SignalEmerald.copy(alpha = 0.6f) else CyanBorderGlow),
+                color = if (isDefaultDialer) CarbonPanel else linkColors.accentContainer.copy(alpha = 0.65f),
+                border = BorderStroke(1.dp, if (isDefaultDialer) SignalEmerald.copy(alpha = 0.6f) else linkColors.accentBorderGlow),
             ) {
                 Row(
                     modifier = Modifier
@@ -134,7 +137,7 @@ fun SettingsAudioSheet(
                     Icon(
                         imageVector = if (isDefaultDialer) Icons.Rounded.CheckCircle else Icons.Rounded.PhoneAndroid,
                         contentDescription = null,
-                        tint = if (isDefaultDialer) SignalEmerald else NeonCyan,
+                        tint = if (isDefaultDialer) SignalEmerald else linkColors.accent,
                         modifier = Modifier.size(22.dp),
                     )
                     Spacer(modifier = Modifier.width(12.dp))
@@ -164,8 +167,8 @@ fun SettingsAudioSheet(
                             onClick = onRequestDefaultDialer,
                             shape = RectangleShape,
                             colors = ButtonDefaults.buttonColors(
-                                containerColor = NeonCyan,
-                                contentColor = VoidBlack,
+                                containerColor = linkColors.accent,
+                                contentColor = linkColors.onAccent,
                             ),
                             modifier = Modifier.testTag("settings_set_default_dialer"),
                         ) {
@@ -183,7 +186,7 @@ fun SettingsAudioSheet(
                 Surface(
                     shape = RoundedCornerShape(6.dp),
                     color = CarbonPanel,
-                    border = BorderStroke(1.dp, CyanBorderGlow),
+                    border = BorderStroke(1.dp, linkColors.accentBorderGlow),
                 ) {
                     Row(
                         modifier = Modifier
@@ -209,8 +212,8 @@ fun SettingsAudioSheet(
                             onClick = onRequestPhonePermissions,
                             shape = RectangleShape,
                             colors = ButtonDefaults.buttonColors(
-                                containerColor = NeonCyan,
-                                contentColor = VoidBlack,
+                                containerColor = linkColors.accent,
+                                contentColor = linkColors.onAccent,
                             ),
                             modifier = Modifier.testTag("grant_phone_state_button"),
                         ) {
@@ -237,7 +240,7 @@ fun SettingsAudioSheet(
             SettingToggleRow(
                 icon = Icons.Rounded.Vibration,
                 title = "Tactile Haptic Pulse",
-                subtitle = "Micro-vibration feedback on keypad & satellite lock",
+                subtitle = "Micro-vibration feedback on keypad & link lock",
                 checked = settings.hapticFeedbackEnabled,
                 onCheckedChange = onToggleHaptics,
                 testTag = "toggle_haptics",
@@ -253,6 +256,27 @@ fun SettingsAudioSheet(
                     testTag = "toggle_auto_handoff",
                 )
             }
+
+            Spacer(modifier = Modifier.height(18.dp))
+            HorizontalDivider(color = GraphiteBorder)
+            Spacer(modifier = Modifier.height(16.dp))
+
+            InterfaceColorSelectorSection(
+                settings = settings,
+                onSelectColorTheme = onSelectColorTheme,
+                onCustomAccentChange = onCustomAccentChange,
+            )
+
+            Spacer(modifier = Modifier.height(18.dp))
+            HorizontalDivider(color = GraphiteBorder)
+            Spacer(modifier = Modifier.height(16.dp))
+
+            CallAnimationSelectorSection(
+                outgoingAnimation = settings.outgoingAnimation,
+                incomingAnimation = settings.incomingAnimation,
+                onSelectOutgoingAnimation = onSelectOutgoingAnimation,
+                onSelectIncomingAnimation = onSelectIncomingAnimation,
+            )
 
             Spacer(modifier = Modifier.height(18.dp))
             HorizontalDivider(color = GraphiteBorder)
@@ -274,8 +298,8 @@ fun SettingsAudioSheet(
                         .clickable { onSelectSoundProfile(profile) }
                         .testTag("sound_profile_${profile.name.lowercase()}"),
                     shape = RoundedCornerShape(6.dp),
-                    color = if (selected) DeepCyanContainer.copy(alpha = 0.65f) else CarbonPanel,
-                    border = BorderStroke(1.dp, if (selected) NeonCyan else GraphiteBorder),
+                    color = if (selected) linkColors.accentContainer.copy(alpha = 0.65f) else CarbonPanel,
+                    border = BorderStroke(1.dp, if (selected) linkColors.accent else GraphiteBorder),
                 ) {
                     Row(
                         modifier = Modifier.padding(horizontal = 12.dp, vertical = 10.dp),
@@ -285,7 +309,7 @@ fun SettingsAudioSheet(
                             selected = selected,
                             onClick = { onSelectSoundProfile(profile) },
                             colors = RadioButtonDefaults.colors(
-                                selectedColor = NeonCyan,
+                                selectedColor = linkColors.accent,
                                 unselectedColor = SlateGrey,
                             ),
                         )
@@ -314,14 +338,14 @@ fun SettingsAudioSheet(
                 Icon(
                     imageVector = Icons.Rounded.NotificationsActive,
                     contentDescription = null,
-                    tint = NeonCyan,
+                    tint = linkColors.accent,
                     modifier = Modifier.size(18.dp),
                 )
                 Spacer(modifier = Modifier.width(8.dp))
                 Text(
                     text = "INCOMING RINGTONE",
                     style = MaterialTheme.typography.labelMedium,
-                    color = NeonCyan,
+                    color = linkColors.accent,
                 )
             }
             Spacer(modifier = Modifier.height(8.dp))
@@ -336,8 +360,8 @@ fun SettingsAudioSheet(
                         .clickable { onSelectRingtone(preset) }
                         .testTag("ringtone_preset_${preset.name.lowercase()}"),
                     shape = RoundedCornerShape(6.dp),
-                    color = if (selected) DeepCyanContainer.copy(alpha = 0.65f) else CarbonPanel,
-                    border = BorderStroke(1.dp, if (selected) NeonCyan else GraphiteBorder),
+                    color = if (selected) linkColors.accentContainer.copy(alpha = 0.65f) else CarbonPanel,
+                    border = BorderStroke(1.dp, if (selected) linkColors.accent else GraphiteBorder),
                 ) {
                     Column(
                         modifier = Modifier
@@ -352,7 +376,7 @@ fun SettingsAudioSheet(
                                 selected = selected,
                                 onClick = { onSelectRingtone(preset) },
                                 colors = RadioButtonDefaults.colors(
-                                    selectedColor = NeonCyan,
+                                    selectedColor = linkColors.accent,
                                     unselectedColor = SlateGrey,
                                 ),
                             )
@@ -370,7 +394,7 @@ fun SettingsAudioSheet(
                                         preset.description
                                     },
                                     style = MaterialTheme.typography.bodyMedium,
-                                    color = if (preset == RingtonePreset.SYSTEM_RINGTONE) ElectricCyan else SilverGrey,
+                                    color = if (preset == RingtonePreset.SYSTEM_RINGTONE) linkColors.accentBright else SilverGrey,
                                 )
                             }
                             IconButton(
@@ -386,7 +410,7 @@ fun SettingsAudioSheet(
                                     } else {
                                         "Preview ${preset.label}"
                                     },
-                                    tint = if (isPreviewing || selected) NeonCyan else SilverGrey,
+                                    tint = if (isPreviewing || selected) linkColors.accent else SilverGrey,
                                 )
                             }
                         }
@@ -396,7 +420,7 @@ fun SettingsAudioSheet(
                             OutlinedButton(
                                 onClick = onPickSystemRingtone,
                                 shape = RectangleShape,
-                                border = BorderStroke(1.dp, NeonCyan.copy(alpha = 0.65f)),
+                                border = BorderStroke(1.dp, linkColors.accent.copy(alpha = 0.65f)),
                                 colors = ButtonDefaults.outlinedButtonColors(
                                     containerColor = ElevatedCarbon,
                                     contentColor = PureWhite,
@@ -414,7 +438,7 @@ fun SettingsAudioSheet(
                                         "CHOOSE FROM DEVICE"
                                     },
                                     style = MaterialTheme.typography.labelLarge,
-                                    color = NeonCyan,
+                                    color = linkColors.accent,
                                 )
                             }
                         }
@@ -430,14 +454,14 @@ fun SettingsAudioSheet(
                 Icon(
                     imageVector = Icons.Rounded.Sensors,
                     contentDescription = null,
-                    tint = NeonCyan,
+                    tint = linkColors.accent,
                     modifier = Modifier.size(18.dp),
                 )
                 Spacer(modifier = Modifier.width(8.dp))
                 Text(
-                    text = "SATELLITE ANIMATION & AUDIO PREVIEW",
+                    text = "FULL-SCREEN CALL PREVIEW",
                     style = MaterialTheme.typography.labelMedium,
-                    color = NeonCyan,
+                    color = linkColors.accent,
                 )
             }
             Spacer(modifier = Modifier.height(10.dp))
@@ -453,7 +477,7 @@ fun SettingsAudioSheet(
                         .height(48.dp)
                         .testTag("preview_outgoing_satellite_button"),
                     shape = RectangleShape,
-                    border = BorderStroke(1.dp, NeonCyan.copy(alpha = 0.7f)),
+                    border = BorderStroke(1.dp, linkColors.accent.copy(alpha = 0.7f)),
                     colors = ButtonDefaults.outlinedButtonColors(
                         containerColor = ElevatedCarbon,
                         contentColor = PureWhite,
@@ -462,11 +486,11 @@ fun SettingsAudioSheet(
                     Icon(
                         imageVector = Icons.AutoMirrored.Rounded.CallMade,
                         contentDescription = null,
-                        tint = NeonCyan,
+                        tint = linkColors.accent,
                         modifier = Modifier.size(16.dp),
                     )
                     Spacer(modifier = Modifier.width(6.dp))
-                    Text("UPLINK", style = MaterialTheme.typography.labelLarge)
+                    Text("OUTGOING", style = MaterialTheme.typography.labelLarge)
                 }
 
                 OutlinedButton(
@@ -489,7 +513,7 @@ fun SettingsAudioSheet(
                         modifier = Modifier.size(16.dp),
                     )
                     Spacer(modifier = Modifier.width(6.dp))
-                    Text("DOWNLINK", style = MaterialTheme.typography.labelLarge)
+                    Text("INCOMING", style = MaterialTheme.typography.labelLarge)
                 }
             }
 
@@ -507,6 +531,7 @@ private fun SettingToggleRow(
     onCheckedChange: (Boolean) -> Unit,
     testTag: String,
 ) {
+    val linkColors = LocalLinkColors.current
     Surface(
         shape = RoundedCornerShape(6.dp),
         color = CarbonPanel,
@@ -521,7 +546,7 @@ private fun SettingToggleRow(
             Icon(
                 imageVector = icon,
                 contentDescription = null,
-                tint = if (checked) NeonCyan else SlateGrey,
+                tint = if (checked) linkColors.accent else SlateGrey,
                 modifier = Modifier.size(22.dp),
             )
             Spacer(modifier = Modifier.width(12.dp))
@@ -543,8 +568,8 @@ private fun SettingToggleRow(
                 onCheckedChange = onCheckedChange,
                 modifier = Modifier.testTag(testTag),
                 colors = SwitchDefaults.colors(
-                    checkedThumbColor = VoidBlack,
-                    checkedTrackColor = NeonCyan,
+                    checkedThumbColor = linkColors.onAccent,
+                    checkedTrackColor = linkColors.accent,
                     uncheckedThumbColor = SilverGrey,
                     uncheckedTrackColor = ElevatedCarbon,
                 ),

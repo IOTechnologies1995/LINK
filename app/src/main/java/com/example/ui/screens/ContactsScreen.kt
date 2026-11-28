@@ -52,16 +52,13 @@ import androidx.compose.ui.unit.dp
 import com.example.R
 import com.example.data.model.ContactItem
 import com.example.ui.theme.CarbonPanel
-import com.example.ui.theme.CyanBorderGlow
-import com.example.ui.theme.DeepCyanContainer
 import com.example.ui.theme.ElevatedCarbon
 import com.example.ui.theme.GraphiteBorder
 import com.example.ui.theme.JetBrainsMonoFontFamily
-import com.example.ui.theme.NeonCyan
+import com.example.ui.theme.LocalLinkColors
 import com.example.ui.theme.PureWhite
 import com.example.ui.theme.SilverGrey
 import com.example.ui.theme.SlateGrey
-import com.example.ui.theme.VoidBlack
 
 @Composable
 fun ContactsScreen(
@@ -77,6 +74,7 @@ fun ContactsScreen(
     modifier: Modifier = Modifier,
 ) {
     val context = LocalContext.current
+    val linkColors = LocalLinkColors.current
 
     Box(
         modifier = modifier.fillMaxSize(),
@@ -113,7 +111,7 @@ fun ContactsScreen(
                         Icon(
                             imageVector = Icons.Rounded.Search,
                             contentDescription = null,
-                            tint = NeonCyan,
+                            tint = linkColors.accent,
                         )
                     },
                     trailingIcon = {
@@ -135,11 +133,11 @@ fun ContactsScreen(
                     colors = OutlinedTextFieldDefaults.colors(
                         focusedContainerColor = CarbonPanel,
                         unfocusedContainerColor = CarbonPanel,
-                        focusedBorderColor = NeonCyan,
+                        focusedBorderColor = linkColors.accent,
                         unfocusedBorderColor = GraphiteBorder,
                         focusedTextColor = PureWhite,
                         unfocusedTextColor = PureWhite,
-                        cursorColor = NeonCyan,
+                        cursorColor = linkColors.accent,
                     ),
                 )
 
@@ -163,7 +161,7 @@ fun ContactsScreen(
                         Icon(
                             imageVector = Icons.Rounded.PersonAdd,
                             contentDescription = stringResource(R.string.action_add_contact),
-                            tint = NeonCyan,
+                            tint = linkColors.accent,
                         )
                     }
                 }
@@ -176,7 +174,7 @@ fun ContactsScreen(
                         .padding(vertical = 8.dp),
                     shape = RoundedCornerShape(18.dp),
                     color = CarbonPanel,
-                    border = BorderStroke(1.dp, CyanBorderGlow),
+                    border = BorderStroke(1.dp, linkColors.accentBorderGlow),
                 ) {
                     Column(
                         modifier = Modifier.padding(20.dp),
@@ -185,7 +183,7 @@ fun ContactsScreen(
                         Icon(
                             imageVector = Icons.Rounded.Contacts,
                             contentDescription = null,
-                            tint = NeonCyan,
+                            tint = linkColors.accent,
                             modifier = Modifier.size(36.dp),
                         )
                         Spacer(modifier = Modifier.height(10.dp))
@@ -205,8 +203,8 @@ fun ContactsScreen(
                             onClick = onRequestContactsPermission,
                             shape = CircleShape,
                             colors = ButtonDefaults.buttonColors(
-                                containerColor = NeonCyan,
-                                contentColor = VoidBlack,
+                                containerColor = linkColors.accent,
+                                contentColor = linkColors.onAccent,
                             ),
                             modifier = Modifier
                                 .height(48.dp)
@@ -225,7 +223,7 @@ fun ContactsScreen(
                 Text(
                     text = stringResource(R.string.favorites_header),
                     style = MaterialTheme.typography.labelMedium,
-                    color = NeonCyan,
+                    color = linkColors.accent,
                     modifier = Modifier.padding(vertical = 6.dp),
                 )
                 LazyRow(
@@ -258,7 +256,7 @@ fun ContactsScreen(
                             .weight(1f),
                         contentAlignment = Alignment.Center,
                     ) {
-                        CircularProgressIndicator(color = NeonCyan)
+                        CircularProgressIndicator(color = linkColors.accent)
                     }
                 }
 
@@ -313,10 +311,11 @@ private fun PinnedContactChip(
     contact: ContactItem,
     onCall: () -> Unit,
 ) {
+    val linkColors = LocalLinkColors.current
     Surface(
         shape = RoundedCornerShape(16.dp),
-        color = DeepCyanContainer.copy(alpha = 0.72f),
-        border = BorderStroke(1.dp, CyanBorderGlow),
+        color = linkColors.accentContainer.copy(alpha = 0.72f),
+        border = BorderStroke(1.dp, linkColors.accentBorderGlow),
         modifier = Modifier
             .clickable(onClick = onCall)
             .testTag("pinned_contact_${contact.normalizedNumber}"),
@@ -328,14 +327,14 @@ private fun PinnedContactChip(
         ) {
             Surface(
                 shape = CircleShape,
-                color = NeonCyan,
+                color = linkColors.accent,
                 modifier = Modifier.size(28.dp),
             ) {
                 Box(contentAlignment = Alignment.Center) {
                     Text(
                         text = contact.name.firstOrNull()?.uppercase() ?: "#",
                         style = MaterialTheme.typography.labelLarge,
-                        color = VoidBlack,
+                        color = linkColors.onAccent,
                     )
                 }
             }
@@ -350,7 +349,7 @@ private fun PinnedContactChip(
                 Text(
                     text = contact.phoneNumber,
                     style = MaterialTheme.typography.labelSmall.copy(fontFamily = JetBrainsMonoFontFamily),
-                    color = NeonCyan,
+                    color = linkColors.accent,
                     maxLines = 1,
                 )
             }
@@ -364,6 +363,7 @@ private fun ContactRowCard(
     onTogglePin: () -> Unit,
     onCall: () -> Unit,
 ) {
+    val linkColors = LocalLinkColors.current
     Surface(
         shape = RoundedCornerShape(16.dp),
         color = CarbonPanel,
@@ -382,14 +382,14 @@ private fun ContactRowCard(
             Surface(
                 shape = CircleShape,
                 color = ElevatedCarbon,
-                border = BorderStroke(1.dp, if (contact.isPinned) NeonCyan else GraphiteBorder),
+                border = BorderStroke(1.dp, if (contact.isPinned) linkColors.accent else GraphiteBorder),
                 modifier = Modifier.size(44.dp),
             ) {
                 Box(contentAlignment = Alignment.Center) {
                     Text(
                         text = contact.name.firstOrNull()?.uppercase() ?: "#",
                         style = MaterialTheme.typography.titleLarge,
-                        color = if (contact.isPinned) NeonCyan else PureWhite,
+                        color = if (contact.isPinned) linkColors.accent else PureWhite,
                     )
                 }
             }
@@ -423,14 +423,14 @@ private fun ContactRowCard(
                 Icon(
                     imageVector = if (contact.isPinned) Icons.Rounded.Star else Icons.Rounded.StarOutline,
                     contentDescription = if (contact.isPinned) "Unpin contact" else "Pin contact",
-                    tint = if (contact.isPinned) NeonCyan else SlateGrey,
+                    tint = if (contact.isPinned) linkColors.accent else SlateGrey,
                 )
             }
 
             Surface(
                 shape = CircleShape,
-                color = DeepCyanContainer,
-                border = BorderStroke(1.dp, NeonCyan.copy(alpha = 0.7f)),
+                color = linkColors.accentContainer,
+                border = BorderStroke(1.dp, linkColors.accent.copy(alpha = 0.7f)),
             ) {
                 IconButton(
                     onClick = onCall,
@@ -442,7 +442,7 @@ private fun ContactRowCard(
                     Icon(
                         imageVector = Icons.Rounded.Call,
                         contentDescription = "Call ${contact.name}",
-                        tint = NeonCyan,
+                        tint = linkColors.accent,
                         modifier = Modifier.size(20.dp),
                     )
                 }

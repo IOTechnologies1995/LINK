@@ -59,17 +59,14 @@ import com.example.data.model.CallHistoryItem
 import com.example.data.model.HistoryFilter
 import com.example.ui.theme.CarbonPanel
 import com.example.ui.theme.CrimsonAlert
-import com.example.ui.theme.CyanBorderGlow
-import com.example.ui.theme.DeepCyanContainer
 import com.example.ui.theme.ElevatedCarbon
 import com.example.ui.theme.GraphiteBorder
 import com.example.ui.theme.JetBrainsMonoFontFamily
-import com.example.ui.theme.NeonCyan
+import com.example.ui.theme.LocalLinkColors
 import com.example.ui.theme.ObsidianSurface
 import com.example.ui.theme.PureWhite
 import com.example.ui.theme.SilverGrey
 import com.example.ui.theme.SlateGrey
-import com.example.ui.theme.VoidBlack
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
@@ -87,6 +84,7 @@ fun HistoryScreen(
     modifier: Modifier = Modifier,
 ) {
     var showClearConfirm by remember { mutableStateOf(false) }
+    val linkColors = LocalLinkColors.current
 
     Box(
         modifier = modifier.fillMaxSize(),
@@ -134,14 +132,14 @@ fun HistoryScreen(
                             colors = FilterChipDefaults.filterChipColors(
                                 containerColor = CarbonPanel,
                                 labelColor = SilverGrey,
-                                selectedContainerColor = NeonCyan,
-                                selectedLabelColor = VoidBlack,
+                                selectedContainerColor = linkColors.accent,
+                                selectedLabelColor = linkColors.onAccent,
                             ),
                             border = FilterChipDefaults.filterChipBorder(
                                 enabled = true,
                                 selected = selected,
                                 borderColor = GraphiteBorder,
-                                selectedBorderColor = NeonCyan,
+                                selectedBorderColor = linkColors.accent,
                             ),
                         )
                     }
@@ -168,7 +166,7 @@ fun HistoryScreen(
                         .padding(vertical = 6.dp),
                     shape = RoundedCornerShape(6.dp),
                     color = CarbonPanel,
-                    border = BorderStroke(1.dp, CyanBorderGlow),
+                    border = BorderStroke(1.dp, linkColors.accentBorderGlow),
                 ) {
                     Row(
                         modifier = Modifier.padding(14.dp),
@@ -193,8 +191,8 @@ fun HistoryScreen(
                             onClick = onRequestCallLogPermission,
                             shape = RectangleShape,
                             colors = ButtonDefaults.buttonColors(
-                                containerColor = NeonCyan,
-                                contentColor = VoidBlack,
+                                containerColor = linkColors.accent,
+                                contentColor = linkColors.onAccent,
                             ),
                             modifier = Modifier.testTag("grant_call_log_button"),
                         ) {
@@ -228,7 +226,7 @@ fun HistoryScreen(
                                 Icon(
                                     imageVector = Icons.Rounded.History,
                                     contentDescription = null,
-                                    tint = NeonCyan,
+                                    tint = linkColors.accent,
                                     modifier = Modifier.size(34.dp),
                                 )
                             }
@@ -299,7 +297,7 @@ fun HistoryScreen(
             },
             dismissButton = {
                 TextButton(onClick = { showClearConfirm = false }) {
-                    Text("CANCEL", color = NeonCyan, style = MaterialTheme.typography.labelLarge)
+                    Text("CANCEL", color = linkColors.accent, style = MaterialTheme.typography.labelLarge)
                 }
             },
         )
@@ -312,6 +310,7 @@ private fun HistoryRowCard(
     onRedial: () -> Unit,
     onDelete: () -> Unit,
 ) {
+    val linkColors = LocalLinkColors.current
     val isOutgoing = item.direction == CallDirection.OUTGOING
     val isMissed = item.direction == CallDirection.MISSED
     val formattedTime = remember(item.timestampMillis) {
@@ -324,7 +323,7 @@ private fun HistoryRowCard(
         CallDirection.MISSED -> Icons.AutoMirrored.Rounded.CallMissed
     }
     val dirTint = when (item.direction) {
-        CallDirection.OUTGOING -> NeonCyan
+        CallDirection.OUTGOING -> linkColors.accent
         CallDirection.INCOMING -> PureWhite
         CallDirection.MISSED -> CrimsonAlert
     }
@@ -399,7 +398,7 @@ private fun HistoryRowCard(
                         style = MaterialTheme.typography.labelSmall,
                         color = when {
                             isMissed -> CrimsonAlert.copy(alpha = 0.9f)
-                            isOutgoing -> NeonCyan.copy(alpha = 0.85f)
+                            isOutgoing -> linkColors.accent.copy(alpha = 0.85f)
                             else -> SilverGrey
                         },
                     )
@@ -422,8 +421,8 @@ private fun HistoryRowCard(
 
             Surface(
                 shape = RoundedCornerShape(4.dp),
-                color = DeepCyanContainer,
-                border = BorderStroke(1.dp, NeonCyan.copy(alpha = 0.7f)),
+                color = linkColors.accentContainer,
+                border = BorderStroke(1.dp, linkColors.accent.copy(alpha = 0.7f)),
             ) {
                 IconButton(
                     onClick = onRedial,
@@ -435,7 +434,7 @@ private fun HistoryRowCard(
                     Icon(
                         imageVector = Icons.Rounded.Call,
                         contentDescription = "Call ${item.contactName ?: item.phoneNumber}",
-                        tint = NeonCyan,
+                        tint = linkColors.accent,
                         modifier = Modifier.size(20.dp),
                     )
                 }
