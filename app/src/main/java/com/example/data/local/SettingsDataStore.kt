@@ -103,6 +103,14 @@ class SettingsDataStore(private val context: Context) {
         }
     }
 
+    suspend fun setImportedRingtone(uri: String, name: String) {
+        context.linkSettingsDataStore.edit {
+            it[Keys.SYSTEM_RINGTONE_URI] = uri
+            it[Keys.SYSTEM_RINGTONE_NAME] = name
+            it[Keys.RINGTONE_PRESET] = RingtonePreset.SYSTEM_RINGTONE.name
+        }
+    }
+
     suspend fun setOutgoingAnimation(style: CallAnimationStyle) {
         context.linkSettingsDataStore.edit { it[Keys.OUTGOING_ANIMATION] = style.name }
     }
