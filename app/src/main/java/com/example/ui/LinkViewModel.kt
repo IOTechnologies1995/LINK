@@ -326,14 +326,7 @@ class LinkViewModel(application: Application) : AndroidViewModel(application) {
                 when (newState) {
                     Call.STATE_RINGING -> {
                         _previewingRingtone.value = null
-                        soundEngine.startIncomingBeacon(
-                            context = getApplication(),
-                            ringtone = settings.ringtonePreset,
-                            systemRingtoneUri = settings.systemRingtoneUri,
-                            profile = settings.soundProfile,
-                            enabled = settings.soundEffectsEnabled,
-                            isLiveSystemCall = true,
-                        )
+                        soundEngine.stopBeacon()
                         pulseHaptic(45L)
                     }
                     Call.STATE_ACTIVE -> {
@@ -368,14 +361,7 @@ class LinkViewModel(application: Application) : AndroidViewModel(application) {
                 when (newState) {
                     CellularCallState.RINGING -> {
                         _previewingRingtone.value = null
-                        soundEngine.startIncomingBeacon(
-                            context = getApplication(),
-                            ringtone = currentSettings.ringtonePreset,
-                            systemRingtoneUri = currentSettings.systemRingtoneUri,
-                            profile = currentSettings.soundProfile,
-                            enabled = currentSettings.soundEffectsEnabled,
-                            isLiveSystemCall = true,
-                        )
+                        soundEngine.stopBeacon()
                         pulseHaptic(45L)
                         activeCallHistoryId = repository.logCall(
                             contactName = "INCOMING TRANSMISSION",

@@ -16,7 +16,7 @@ import com.example.MainActivity
 import com.example.R
 
 object CallNotificationManager {
-    private const val CHANNEL_INCOMING_ID = "link_incoming_calls_v1"
+    private const val CHANNEL_INCOMING_ID = "link_incoming_calls_v2"
     private const val CHANNEL_ONGOING_ID = "link_ongoing_calls_v1"
     private const val CALL_NOTIFICATION_ID = 4401
 
@@ -29,20 +29,13 @@ object CallNotificationManager {
         val nm = context.getSystemService(NotificationManager::class.java) ?: return
 
         if (nm.getNotificationChannel(CHANNEL_INCOMING_ID) == null) {
-            val ringtoneUri = RingtoneManager.getDefaultUri(RingtoneManager.TYPE_RINGTONE)
             val incomingChannel = NotificationChannel(
                 CHANNEL_INCOMING_ID,
                 "Incoming Cellular Calls",
                 NotificationManager.IMPORTANCE_HIGH,
             ).apply {
                 description = "Full-screen and heads-up alerts for incoming calls in LINK"
-                setSound(
-                    ringtoneUri,
-                    AudioAttributes.Builder()
-                        .setUsage(AudioAttributes.USAGE_NOTIFICATION_RINGTONE)
-                        .setContentType(AudioAttributes.CONTENT_TYPE_SONIFICATION)
-                        .build(),
-                )
+                setSound(null, null)
                 enableVibration(true)
                 lockscreenVisibility = Notification.VISIBILITY_PUBLIC
             }
@@ -112,6 +105,7 @@ object CallNotificationManager {
             )
             builder
                 .setFullScreenIntent(contentIntent, true)
+                .setOnlyAlertOnce(true)
                 .addAction(0, "Answer", answerIntent)
                 .addAction(0, "Decline", declineIntent)
         } else {

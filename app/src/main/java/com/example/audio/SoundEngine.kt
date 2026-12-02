@@ -167,9 +167,11 @@ class SoundEngine {
         if (ringtone == RingtonePreset.SYSTEM_RINGTONE) {
             if (context == null) return
             // Avoid double-ringing on the exact default system sound already attached to the call notification channel
-            if (isLiveSystemCall && systemRingtoneUri.isNullOrBlank()) return
+            // The telephone service owns live ringing, including the default tone.
             beaconJob = scope.launch {
-                val ringtonePlayer = resolveSystemRingtone(context, systemRingtoneUri) ?: return@launch
+                val ringtonePlayer = resolveSystemRingtone(context, systemRingtoneUri)
+                    ?: resolveSystemRingtone(context, null) ?: return@launch
+                ringtonePlayer.audioAttributes = AudioAttributes.Builder().setUsage(AudioAttributes.USAGE_NOTIFICATION_RINGTONE).setContentType(AudioAttributes.CONTENT_TYPE_SONIFICATION).build()
                 activeRingtone = ringtonePlayer
                 try {
                     runCatching { ringtonePlayer.play() }
@@ -193,7 +195,7 @@ class SoundEngine {
         beaconJob = scope.launch {
             val (pattern, pauseMs) = buildRingtonePattern(ringtone, profile)
             while (isActive) {
-                playPcm(pattern)
+                playPcm(pattern, if (isLiveSystemCall) AudioAttributes.USAGE_NOTIFICATION_RINGTONE else AudioAttributes.USAGE_ASSISTANCE_SONIFICATION)
                 delay(pauseMs)
             }
         }
@@ -415,7 +417,7 @@ class SoundEngine {
         }
     }
 
-    private suspend fun playPcm(samples: ShortArray) {
+    private suspend fun playPcm(samples: ShortArray, usage: Int = AudioAttributes.USAGE_ASSISTANCE_SONIFICATION) {
         if (samples.isEmpty()) return
         var audioTrack: AudioTrack? = null
         try {
@@ -423,7 +425,7 @@ class SoundEngine {
             audioTrack = AudioTrack.Builder()
                 .setAudioAttributes(
                     AudioAttributes.Builder()
-                        .setUsage(AudioAttributes.USAGE_ASSISTANCE_SONIFICATION)
+                        .setUsage(usage)
                         .setContentType(AudioAttributes.CONTENT_TYPE_SONIFICATION)
                         .build()
                 )
