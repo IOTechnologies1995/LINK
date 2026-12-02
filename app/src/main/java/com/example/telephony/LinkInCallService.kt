@@ -6,6 +6,12 @@ import android.telecom.Call
 import android.telecom.CallAudioState
 import android.telecom.InCallService
 import com.example.MainActivity
+import com.example.audio.SoundEngine
+import com.example.data.local.SettingsDataStore
+import android.media.AudioManager
+import android.app.NotificationManager
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -18,6 +24,51 @@ import kotlinx.coroutines.launch
  */
 class LinkInCallService : InCallService() {
     private val serviceScope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
+    private val ringtoneEngine = SoundEngine()
+    private var ringingJob: Job? = null
+    private var ringing = false
+
+    private fun updateRinging(isRinging: Boolean) {
+        if (ringing == isRinging) return
+        ringing = isRinging
+        ringingJob?.cancel()
+        ringtoneEngine.stopBeacon()
+        if (!isRinging) return
+        ringingJob = serviceScope.launch {
+            val settings = SettingsDataStore(applicationContext).settings.first()
+            val audio = getSystemService(AudioManager::class.java)
+            val notifications = getSystemService(NotificationManager::class.java)
+            var playing = false
+            while (ringing) {
+                val filter = notifications?.currentInterruptionFilter
+                val allowed = audio?.ringerMode == AudioManager.RINGER_MODE_NORMAL &&
+                    audio.getStreamVolume(AudioManager.STREAM_RING) > 0 &&
+                    (filter == NotificationManager.INTERRUPTION_FILTER_ALL || filter == NotificationManager.INTERRUPTION_FILTER_UNKNOWN)
+                if (allowed && !playing) {
+                    ringtoneEngine.startIncomingBeacon(
+                        context = applicationContext,
+                        ringtone = settings.ringtonePreset,
+                        systemRingtoneUri = settings.systemRingtoneUri,
+                        profile = settings.soundProfile,
+                        enabled = true,
+                        isLiveSystemCall = true
+                    )
+                    playing = true
+                } else if (!allowed && playing) {
+                    ringtoneEngine.stopBeacon()
+                    playing = false
+                }
+                delay(200)
+            }
+        }
+    }
+
+    override fun onSilenceRinger() {
+        super.onSilenceRinger()
+        ringingJob?.cancel()
+        ringtoneEngine.stopBeacon()
+    }
+
     private var observerJob: Job? = null
     private var proximityJob: Job? = null
     private lateinit var proximityLockManager: ProximityLockManager
@@ -29,6 +80,7 @@ class LinkInCallService : InCallService() {
         CallNotificationManager.ensureChannels(this)
         observerJob = serviceScope.launch {
             CallController.activeCall.collect { snapshot ->
+                updateRinging(snapshot?.state == Call.STATE_RINGING)
                 proximityLockManager.setEnabled(CallController.shouldEngageProximityLock(snapshot))
                 if (snapshot == null) {
                     CallNotificationManager.cancel(this@LinkInCallService)
@@ -79,6 +131,7 @@ class LinkInCallService : InCallService() {
 
     override fun onDestroy() {
         super.onDestroy()
+        updateRinging(false)
         observerJob?.cancel()
         proximityJob?.cancel()
         serviceScope.cancel()
