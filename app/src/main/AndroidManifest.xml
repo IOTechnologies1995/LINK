@@ -69,6 +69,19 @@
             </intent-filter>
         </activity>
 
+        <activity android:name=".ToneImportActivity" android:exported="true" android:theme="@style/Theme.Link">
+            <intent-filter>
+                <action android:name="com.link.action.SET_RINGTONE" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <data android:mimeType="audio/wav" />
+            </intent-filter>
+        </activity>
+
+        <provider android:name="androidx.core.content.FileProvider"
+            android:authorities="${applicationId}.tones" android:exported="false" android:grantUriPermissions="true">
+            <meta-data android:name="android.support.FILE_PROVIDER_PATHS" android:resource="@xml/link_tone_paths" />
+        </provider>
+
         <service
             android:name=".telephony.LinkInCallService"
             android:exported="true"
